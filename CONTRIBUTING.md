@@ -48,8 +48,7 @@ ostrzeżenie w logu.
 ### Wymagane ustawienia PHP
 
 Domyślna konfiguracja PHP jest za ciasna. Gotowy zestaw jest w `docker/php.ini`; serwer
-dostaje te same limity z puli PHP-FPM (`deploy/php-fpm/`) i z `public/.user.ini`
-(`PhpLimitsTest` pilnuje, żeby się zgadzały).
+dostaje te same limity z `public/.user.ini` (`PhpLimitsTest` pilnuje, żeby się zgadzały).
 
 | Dyrektywa | Wartość | Dlaczego |
 | --- | --- | --- |

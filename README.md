@@ -157,9 +157,8 @@ APP_SECRET=$(openssl rand -hex 16) docker compose up --build
 # http://127.0.0.1:8080
 ```
 
-Rozwój i uruchomienie bez Dockera: [CONTRIBUTING.md](CONTRIBUTING.md). Wdrożenie na
-serwer: [DEPLOYMENT.md](DEPLOYMENT.md). Przed wystawieniem publicznie przeczytaj
-[SECURITY.md](SECURITY.md).
+Rozwój i uruchomienie bez Dockera: [CONTRIBUTING.md](CONTRIBUTING.md). Przed wystawieniem
+publicznie przeczytaj [SECURITY.md](SECURITY.md).
 
 ## Współtworzenie i licencja
 

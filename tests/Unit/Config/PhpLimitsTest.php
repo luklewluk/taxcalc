@@ -9,9 +9,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The workbench posts every row back as form fields, and PHP drops variables
- * past max_input_vars silently. The limit is set in three places - the Docker
- * image, the PHP-FPM pool example and public/.user.ini, which a deploy carries
- * to a server whose pool was never configured - and they must agree.
+ * past max_input_vars silently. The limit is set in two places - the Docker
+ * image and public/.user.ini, which a deploy carries to a server whose pool was
+ * never configured - and they must agree.
  */
 final class PhpLimitsTest extends TestCase
 {
@@ -31,7 +31,6 @@ final class PhpLimitsTest extends TestCase
 
         self::assertNotNull($docker);
         self::assertSame($docker, self::ini($root.'/public/.user.ini', $setting), 'public/.user.ini');
-        self::assertSame($docker, self::pool($root.'/deploy/php-fpm/taxcalc.conf.example', $setting), 'PHP-FPM pool example');
     }
 
     public function testTheRowCapFitsInsideTheLimit(): void
@@ -45,14 +44,6 @@ final class PhpLimitsTest extends TestCase
     {
         self::assertFileExists($path);
         $matched = preg_match('/^\s*'.preg_quote($setting, '/').'\s*=\s*(\S+)\s*$/m', (string) file_get_contents($path), $match);
-
-        return 1 === $matched ? $match[1] : null;
-    }
-
-    private static function pool(string $path, string $setting): ?string
-    {
-        self::assertFileExists($path);
-        $matched = preg_match('/^\s*php_admin_value\['.preg_quote($setting, '/').'\]\s*=\s*(\S+)\s*$/m', (string) file_get_contents($path), $match);
 
         return 1 === $matched ? $match[1] : null;
     }

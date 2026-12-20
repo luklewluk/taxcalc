@@ -10,9 +10,6 @@
  * same variables:
  *
  *   DEPLOY_HOST=… DEPLOY_USER=… DEPLOY_PATH=… dep deploy prod
- *
- * Server preparation, the PHP-FPM pool and the nginx vhost: DEPLOYMENT.md and
- * the examples in deploy/.
  */
 
 declare(strict_types=1);

@@ -609,15 +609,20 @@ The public flow is `upload → work with the result`. After the first import,
   because MySQL commits implicitly on DDL. Keep migrations additive: the old release keeps
   serving while they run.
 - **No server detail in the repository.** Host, user, path, SSH key and known hosts are
-  `deployment` secrets read from the environment by `deploy.php`; the examples in `deploy/`
-  use placeholders. Never add `pull_request_target`, and keep third-party actions pinned to
-  a commit SHA - the deploy job holds the SSH key.
-- The PHP-FPM pool in `deploy/php-fpm/` mirrors `docker/php.ini` - change both together,
-  above all `max_input_vars`, which PHP enforces silently. `public/.user.ini` carries the same
-  limits (`max_input_vars`, `post_max_size`, `upload_max_filesize`) with every deploy, so a
-  server whose pool was never configured still gets them - PHP-FPM re-reads it within
-  `user_ini.cache_ttl`, no reload needed; a `php_admin_value` in the pool wins. Nginx's dotfile
-  rule keeps it from being served. `PhpLimitsTest` keeps the three in step.
+  `deployment` secrets read from the environment by `deploy.php`. The production server's own
+  setup - vhost, PHP-FPM pool, `.env.local`, setup notes - lives outside the repository and
+  must never be added to it, not even as an example. Never add `pull_request_target`, and keep
+  third-party actions pinned to a commit SHA - the deploy job holds the SSH key.
+- **Actions logs are public** (the repository is), and GitHub cannot hide them. Secrets are
+  masked, but whatever a step prints is not: Deployer therefore runs at normal verbosity
+  (`verbosity: ''`) - the action's default `-v` printed every remote command and server path.
+  Never raise it in `ci.yml`; debug a failed deploy by hand.
+- `public/.user.ini` mirrors `docker/php.ini` - change both together, above all
+  `max_input_vars`, which PHP enforces silently. It carries the limits (`max_input_vars`,
+  `post_max_size`, `upload_max_filesize`) with every deploy, so a server whose pool was never
+  configured still gets them - PHP-FPM re-reads it within `user_ini.cache_ttl`, no reload
+  needed; a `php_admin_value` in the pool wins. The web server must refuse dotfiles so it is
+  never served. `PhpLimitsTest` keeps the two in step.
 
 ## Testing
 

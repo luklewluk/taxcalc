@@ -91,6 +91,9 @@ jobs:
         with:
           dep: deploy prod
           deployer-version: '7.5.12'
+          # The repository is public and so is this log; secrets are masked, but the
+          # action's default -v would print every remote command and server path.
+          verbosity: ''
           private-key: ${{ secrets.DEPLOY_SSH_KEY }}
           known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         env:
