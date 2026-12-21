@@ -104,9 +104,11 @@ jobs:
           echo "RUNNER_IP=$ip" >> "$GITHUB_ENV"
           printf '{"inbound_rules":[{"protocol":"tcp","ports":"22","sources":{"addresses":["%s/32"]}}]}' "$ip" \
             | curl -fsS -o /dev/null --max-time 20 -X POST -H "Authorization: Bearer $FIREWALL_TOKEN" -H 'Content-Type: application/json' --data @- "$FIREWALL_RULES_URL"
-          # The firewall applies a new rule after a few seconds.
+          # The firewall applies a new rule after a few seconds. nc stays
+          # quiet: it would print the server's resolved address next to the
+          # masked host name.
           for attempt in $(seq 12); do
-            nc -z -w 5 "$DEPLOY_HOST" 22 && exit 0
+            nc -z -w 5 "$DEPLOY_HOST" 22 >/dev/null 2>&1 && exit 0
             sleep 5
           done
           echo "Port 22 serwera nie odpowiada minutę po dodaniu reguły."
