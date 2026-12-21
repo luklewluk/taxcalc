@@ -608,8 +608,9 @@ The public flow is `upload → work with the result`. After the first import,
   MariaDB works with its own `serverVersion` in `DATABASE_URL`. `transactional: false`,
   because MySQL commits implicitly on DDL. Keep migrations additive: the old release keeps
   serving while they run.
-- **No server detail in the repository.** Host, user, path, SSH key and known hosts are
-  `deployment` secrets read from the environment by `deploy.php`. The production server's own
+- **No server detail in the repository.** Host, user, path, SSH key, known hosts and the
+  firewall API are `deployment` secrets, read from the environment by `deploy.php` and
+  `ci.yml`. Never name the hosting provider anywhere in the repository. The production server's own
   setup - vhost, PHP-FPM pool, `.env.local`, setup notes - lives outside the repository and
   must never be added to it, not even as an example. Never add `pull_request_target`, and keep
   third-party actions pinned to a commit SHA - the deploy job holds the SSH key.
@@ -617,6 +618,12 @@ The public flow is `upload → work with the result`. After the first import,
   masked, but whatever a step prints is not: Deployer therefore runs at normal verbosity
   (`verbosity: ''`) - the action's default `-v` printed every remote command and server path.
   Never raise it in `ci.yml`; debug a failed deploy by hand.
+- **Port 22 is open only while Deployer runs.** The server's firewall closes SSH to the
+  internet and a hosted runner gets a new IP each run, so the deploy job adds a `/32` rule for
+  the runner's IP through the firewall API (`FIREWALL_RULES_URL`, `FIREWALL_TOKEN` - a token
+  that can only read and update firewalls), waits for port 22, and *Close the firewall*
+  removes the rule after Deployer, `if: always()`. The IP is masked and the API answers are
+  not printed. Without the two secrets the deploy fails before Deployer.
 - `public/.user.ini` mirrors `docker/php.ini` - change both together, above all
   `max_input_vars`, which PHP enforces silently. It carries the limits (`max_input_vars`,
   `post_max_size`, `upload_max_filesize`) with every deploy, so a server whose pool was never
