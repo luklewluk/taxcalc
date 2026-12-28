@@ -378,6 +378,18 @@ final class WorkbenchStateFlowTest extends WebTestCase
         self::assertSame(0, $crawler->filter('.result-unavailable')->count());
     }
 
+    /** No treaty with Poland, but a listing venue the importers do propose. */
+    public function testHongKongStaysSelectableOutsideTheTreatyTable(): void
+    {
+        $client = static::createClient();
+        $crawler = $this->firstImport($client, ['cspx.csv' => self::CSPX]);
+
+        self::assertStringContainsString(
+            'poza tabelą umów',
+            $crawler->filter('select[name="trades[0][country]"] option[value="HK"]')->text(),
+        );
+    }
+
     public function testADividendRowIsReachableFromTheAttentionPanel(): void
     {
         $client = static::createClient();

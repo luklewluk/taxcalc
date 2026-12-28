@@ -31,12 +31,18 @@ final readonly class TaxRates
     /**
      * Country code => [treaty withholding percent, human readable label].
      *
+     * The rate is the one for a private portfolio investor. The lower rates many
+     * treaties grant to a company with a large holding never apply here. A
+     * country without a treaty (Hong Kong) has no entry: no rate, no credit.
+     * The table knows no dates - Belgium's 10% applies to dividends paid since
+     * 2019-01-01, before that it was 15%.
+     *
      * @var array<string, array{string, string}>
      */
     private const array TREATY_WITHHOLDING = [
         'AT' => ['15', 'Austria'],
         'AU' => ['15', 'Australia'],
-        'BE' => ['15', 'Belgia'],
+        'BE' => ['10', 'Belgia'],
         'CA' => ['15', 'Kanada'],
         'CH' => ['15', 'Szwajcaria'],
         'CZ' => ['5', 'Czechy'],
@@ -45,9 +51,8 @@ final readonly class TaxRates
         'ES' => ['15', 'Hiszpania'],
         'FI' => ['15', 'Finlandia'],
         'FR' => ['15', 'Francja'],
-        'GB' => ['0', 'Wielka Brytania'],
-        'HK' => ['10', 'Hongkong'],
-        'IE' => ['0', 'Irlandia'],
+        'GB' => ['10', 'Wielka Brytania'],
+        'IE' => ['15', 'Irlandia'],
         'IT' => ['10', 'Włochy'],
         'JP' => ['10', 'Japonia'],
         'LU' => ['15', 'Luksemburg'],

@@ -21,8 +21,20 @@ final class TaxRatesTest extends TestCase
         $rates = new TaxRates();
 
         self::assertSame('15', (string) $rates->treatyWithholdingPercent('US'));
-        self::assertSame('0', (string) $rates->treatyWithholdingPercent('IE'));
+        // The rates for a private portfolio investor: the 0% these treaties also
+        // know is for companies with a large holding only.
+        self::assertSame('15', (string) $rates->treatyWithholdingPercent('IE'));
+        self::assertSame('10', (string) $rates->treatyWithholdingPercent('GB'));
+        self::assertSame('10', (string) $rates->treatyWithholdingPercent('BE'));
         self::assertSame('19', (string) $rates->treatyWithholdingPercent('PL'));
+    }
+
+    public function testHongKongHasNoTreatyWithPoland(): void
+    {
+        $rates = new TaxRates();
+
+        self::assertNull($rates->treatyWithholdingPercent('HK'));
+        self::assertFalse($rates->isKnownCountry('HK'));
     }
 
     public function testLookupIsCaseInsensitive(): void

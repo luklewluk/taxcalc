@@ -215,18 +215,24 @@ są ustawa i orzeczenia.
 
 | Kod | Kraj | Stawka | | Kod | Kraj | Stawka |
 | --- | --- | --- | --- | --- | --- | --- |
-| AT | Austria | 15% | | JP | Japonia | 10% |
-| AU | Australia | 15% | | LU | Luksemburg | 15% |
-| BE | Belgia | 15% | | NL | Holandia | 15% |
-| CA | Kanada | 15% | | NO | Norwegia | 15% |
-| CH | Szwajcaria | 15% | | PL | Polska | 19% |
-| CZ | Czechy | 5% | | PT | Portugalia | 15% |
-| DE | Niemcy | 15% | | SE | Szwecja | 15% |
-| DK | Dania | 15% | | SG | Singapur | 10% |
-| ES | Hiszpania | 15% | | US | Stany Zjednoczone | 15% |
-| FI | Finlandia | 15% | | GB | Wielka Brytania | 0% |
-| FR | Francja | 15% | | HK | Hongkong | 10% |
-| IE | Irlandia | 0% | | IT | Włochy | 10% |
+| AT | Austria | 15% | | IT | Włochy | 10% |
+| AU | Australia | 15% | | JP | Japonia | 10% |
+| BE | Belgia | 10% | | LU | Luksemburg | 15% |
+| CA | Kanada | 15% | | NL | Holandia | 15% |
+| CH | Szwajcaria | 15% | | NO | Norwegia | 15% |
+| CZ | Czechy | 5% | | PL | Polska | 19% |
+| DE | Niemcy | 15% | | PT | Portugalia | 15% |
+| DK | Dania | 15% | | SE | Szwecja | 15% |
+| ES | Hiszpania | 15% | | SG | Singapur | 10% |
+| FI | Finlandia | 15% | | US | Stany Zjednoczone | 15% |
+| FR | Francja | 15% | | GB | Wielka Brytania | 10% |
+| IE | Irlandia | 15% | | | | |
+
+Tabela podaje stawkę dla osoby fizycznej z niewielkim pakietem akcji. Niższe stawki, które część
+umów przewiduje dla spółek ze znacznym udziałem (np. 0% w umowach z Irlandią, Wielką Brytanią
+i Belgią), jej nie dotyczą. Tabela **nie uwzględnia dat**: 10% dla Belgii obowiązuje od wypłat
+z 1.01.2019 (protokół z 14.04.2014, Dz.U. 2018 poz. 1094), wcześniej było to 15%. Hongkongu
+w tabeli nie ma, bo Polska nie zawarła z nim umowy o unikaniu podwójnego opodatkowania.
 
 **Zweryfikuj stawkę dla swojej sytuacji.** Umowy bywają renegocjowane, a właściwa stawka
 potrafi zależeć od rodzaju instrumentu i statusu podatnika. Tabela to punkt wyjścia,
