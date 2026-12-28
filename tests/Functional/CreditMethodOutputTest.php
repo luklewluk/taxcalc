@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\DomCrawler\Crawler;
@@ -71,6 +72,34 @@ final class CreditMethodOutputTest extends WebTestCase
 
         $shown = $crawler->filter('#panel-summary')->text().' '.$crawler->filter('#panel-dividends')->text();
         self::assertNoVariantLabels($shown);
+    }
+
+    /**
+     * Field 48 is what may be deducted, not what was withheld (120,00): the form
+     * wants 48 <= 47 and 47 - 48 = 49. The amount withheld stays in "Sumy".
+     */
+    #[DataProvider('creditFields')]
+    public function testFieldFortyEightIsTheCreditableTax(?string $creditMethod, string $credit, string $due): void
+    {
+        $client = static::createClient();
+        $crawler = $this->calculate($client, $creditMethod);
+
+        foreach (['#panel-summary', '#panel-dividends'] as $panel) {
+            self::assertSame('76,00 zł', self::fieldValue($crawler, $panel, 'Pole 47 '));
+            self::assertSame($credit, self::fieldValue($crawler, $panel, 'Pole 48 '));
+            self::assertSame($due, self::fieldValue($crawler, $panel, 'Pole 49 '));
+        }
+        self::assertSame('120,00 zł', self::fieldValue($crawler, '#panel-dividends', 'Podatek pobrany za granicą'));
+
+        $report = $this->report($client, '/kalkulator/raport', $creditMethod);
+        self::assertSame($credit, self::fieldValue($report, 'body', 'Pole 48 '));
+    }
+
+    /** @return iterable<string, array{?string, string, string}> */
+    public static function creditFields(): iterable
+    {
+        yield 'default reading' => [null, '60,00 zł', '16,00 zł'];
+        yield 'nsa' => ['nsa', '76,00 zł', '0,00 zł'];
     }
 
     /**

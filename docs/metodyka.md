@@ -331,6 +331,12 @@ Ekran roboczy dobiera wersję i numery pól do roku. Wyświetlane wartości są 
 **wkład z zaimportowanych danych**, a nie kompletne zeznanie: straty z lat ubiegłych, inne
 PIT-8C, krypto i zagraniczny podatek od zysków kapitałowych pozostają „brak danych”.
 
+Pole „podatek zapłacony za granicą” przy dywidendach (48, a w latach 2021–2024 — 46) to kwota
+**do odliczenia** w wariancie wybranym w Ustawieniach, a nie cały podatek pobrany u źródła:
+formularz wymaga, żeby nie przekraczała polskiego podatku z pola 47 (45), a do zapłaty zostaje
+różnica tych dwóch pól. Kwota faktycznie pobrana jest w „Sumach” zakładki Dywidendy
+i w raporcie CSV.
+
 | Rok | Formularze | Źródło akcji | Suma / dochód-strata / podatek | Dywidendy | Podatek łącznie / PIT-ZG | PIT/ZG dochód / podatek |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2021 | PIT-38(15), PIT/ZG(7) | 22/23 | 24–27, 29–33 | 45–47 | 49 / 69 | 32/33 |

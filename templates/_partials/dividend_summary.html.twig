@@ -14,7 +14,7 @@
                 <h3 id="dividend-pit-fields">Co trafia do PIT-38</h3>
                 <dl class="pit-fields">
                     <div><dt>Pole {{ form_map.dividend_polish_tax }} — polski podatek 19%</dt><dd>{{ dividends.totalPolishTax|money }} zł</dd></div>
-                    <div><dt>Pole {{ form_map.dividend_foreign_tax }} — pobrany za granicą</dt><dd>{{ dividends.totalWithheldTax|money }} zł</dd></div>
+                    <div><dt>Pole {{ form_map.dividend_foreign_tax }} — zapłacony za granicą, do odliczenia</dt><dd>{{ dividends.scenarioFor(chosen).creditableTax|money }} zł</dd></div>
                     <div>
                         <dt>Pole {{ form_map.dividend_tax_due }} — do zapłaty</dt>
                         <dd>

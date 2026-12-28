@@ -501,6 +501,8 @@ The public flow is `upload → work with the result`. After the first import,
   reading (`DividendTaxResult::scenarioFor()`, `TaxReport::totalTaxRoundedFor()`,
   `CalculatedDividend::creditFor()`, `CountryDividendIncome::creditFor()`), and summary,
   Dywidendy, print and CSV (`CsvReportWriter::write(..., $chosen)`) show that one only.
+  The "podatek zapłacony za granicą" field (48, before 2025 46) is that reading's
+  `creditableTax`, never the whole withholding: the form requires 48 ≤ 47 and 47 − 48 = 49.
   `CreditMethodOutputTest` pins it. `dividend.treaty_rate_missing` is
   shown only under the conservative reading, where a missing treaty rate really means a zero
   credit; under NSA the cap plays no part and the item would be noise.
