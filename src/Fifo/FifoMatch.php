@@ -53,7 +53,7 @@ final readonly class FifoMatch
     }
 
     /**
-     * The day the position closed: the sell, or for a written option the buy.
+     * The day the position closed: the sell, or for a short one the buy.
      */
     public function closeDate(): DateTimeImmutable
     {
@@ -64,7 +64,7 @@ final readonly class FifoMatch
      * The instrument details to display for this position.
      *
      * The closing leg wins: it is the later of the two, so after a rename it
-     * carries the name the instrument goes by now. For a written option that
+     * carries the name the instrument goes by now. For a short position that
      * is the buy.
      */
     public function instrument(): ?InstrumentDetails

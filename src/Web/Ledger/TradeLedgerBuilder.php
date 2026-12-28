@@ -244,7 +244,7 @@ final readonly class TradeLedgerBuilder
         }
 
         $unmatched = null;
-        $short = null;
+        $strayCover = null;
         $notices = [];
         foreach ($settlement->unmatchedSells as $sell) {
             if ($sell->tradeId === $id) {
@@ -259,8 +259,8 @@ final readonly class TradeLedgerBuilder
             if (FifoViolationKind::UnmatchedClose === $violation->kind) {
                 $unmatched = null === $unmatched ? $violation->quantity : $unmatched->plus($violation->quantity);
             }
-            if (in_array($violation->kind, [FifoViolationKind::StockShortSale, FifoViolationKind::StockShortCover], true)) {
-                $short = $violation->quantity;
+            if (FifoViolationKind::StockShortCover === $violation->kind) {
+                $strayCover = $violation->quantity;
             }
             $notices[] = $violation->describe();
         }
@@ -288,7 +288,7 @@ final readonly class TradeLedgerBuilder
             $open,
             $direction,
             $unmatched,
-            $short,
+            $strayCover,
             $notices,
             $taxYear,
             $income,
@@ -333,13 +333,22 @@ final readonly class TradeLedgerBuilder
 
         $ids = array_fill_keys(array_filter(array_map(static fn (LedgerEntry $entry): string => $entry->id, $entries)), true);
         $open = null;
+        $openShort = null;
         $direction = null;
         if (null !== $settlement) {
             $open = Decimal::zero();
+            $openShort = Decimal::zero();
             foreach ($settlement->openPositions as $position) {
-                if (isset($ids[$position->trade->id()])) {
+                if (!isset($ids[$position->trade->id()])) {
+                    continue;
+                }
+                $direction = $position->direction;
+                // Shares owed are not shares held. An option series is one or
+                // the other, and its header says which.
+                if (PositionDirection::Short === $direction && !$position->trade->isOption()) {
+                    $openShort = $openShort->plus($position->quantity);
+                } else {
                     $open = $open->plus($position->quantity);
-                    $direction = $position->direction;
                 }
             }
             foreach ($settlement->matches as $match) {
@@ -364,6 +373,7 @@ final readonly class TradeLedgerBuilder
             $blank,
             $countryGroupId,
             $open,
+            $openShort,
             $direction,
             $entries,
         );

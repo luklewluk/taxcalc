@@ -81,14 +81,6 @@ final class OptionPositionTest extends TestCase
         self::assertNotSame(self::stockTrade()->id(), $option->id());
     }
 
-    public function testAStockCannotBeShort(): void
-    {
-        $this->expectException(InvalidRecordException::class);
-        $this->expectExceptionMessage('Krótka sprzedaż akcji');
-
-        self::position('100', '120', InstrumentKind::Stock, PositionDirection::Short);
-    }
-
     public function testAStockLegStillCannotBeZero(): void
     {
         $this->expectException(InvalidRecordException::class);
@@ -139,6 +131,7 @@ final class OptionPositionTest extends TestCase
     {
         $kinds = [
             [InstrumentKind::Stock, PositionDirection::Long],
+            [InstrumentKind::Stock, PositionDirection::Short],
             [InstrumentKind::Option, PositionDirection::Long],
             [InstrumentKind::Option, PositionDirection::Short],
         ];

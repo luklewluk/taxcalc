@@ -495,10 +495,10 @@ final class IbkrActivityStatementImporter implements TradeSourceImporterInterfac
             }
         }
 
-        // A sale or an option close with nothing to match has no cost basis or
-        // premium, and a short sale of shares is not settled: it is left out of the result and reported - never silently -
-        // so the rest of the statement stays usable while the user adds the
-        // earlier one.
+        // A sale, an option close or a cover with nothing to match has no cost
+        // basis, premium or proceeds: it is left out of the result and reported
+        // - never silently - so the rest of the statement stays usable while the
+        // user adds the earlier one.
         foreach ($fifo->unmatchedSells as $unmatched) {
             $messages[] = ImportMessage::review('Import', $unmatched->describe())
                 ->forTab('transactions')
@@ -1273,12 +1273,6 @@ final class IbkrActivityStatementImporter implements TradeSourceImporterInterfac
                 ...array_filter($indexes, static fn (int $i): bool => !$trades[$i]->isBuy()),
             ];
             $moved = array_map(static fn (int $i): Trade => $trades[$i], $ordered);
-            // With shares in put before shares out, a buy cannot cover the short
-            // that a sale of the same instant opened (`A;O` and `C;Ex`, a spread
-            // with both legs in the money): the two settle as one pair.
-            if ([] !== array_filter($moved, static fn (Trade $trade): bool => $trade->isSell())) {
-                $moved = array_map(static fn (Trade $trade): Trade => $trade->isBuy() ? $trade->withoutEffect() : $trade, $moved);
-            }
             foreach ($indexes as $position => $slot) {
                 $trades[$slot] = $moved[$position];
             }

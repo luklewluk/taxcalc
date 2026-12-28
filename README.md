@@ -110,6 +110,8 @@ jest każdy eksport: [docs/formaty.md](docs/formaty.md).
   chyba że sprzedaży wskażesz konkretne partie (art. 30b ust. 7 ustawy o PIT; interpretacja
   KIS 0112-KDIL2-1.4011.929.2025.1.TR). Do rozliczenia trafiają sprzedaże z wybranego roku. Podatek to 19% dochodu; strata daje
   podatek zero.
+- **Krótka sprzedaż akcji:** rozliczana w dniu i w roku **odkupu** (art. 24 ust. 13 i 14 ustawy
+  o PIT). Kurs przychodu — sprzed sprzedaży albo sprzed odkupu — wybierasz w Ustawieniach.
 - **Opcje:** rozliczane w dniu **zamknięcia** pozycji (odkup, sprzedaż, wygaśnięcie,
   przydział), nigdy w dniu otwarcia — zgodnie z interpretacją KIS
   0113-KDIPT2-3.4011.645.2025.3.KKA.
@@ -137,10 +139,11 @@ Wzory, źródła, tabela stawek umownych i numery pól formularzy: [docs/metodyk
 - **To nie jest porada podatkowa** i nie zastępuje weryfikacji przepisów.
 - **Nie rozlicza zdarzeń korporacyjnych** (splity, połączenia, spin-offy, przydziały).
   Plik z taką operacją jest odrzucany z nazwą instrumentu — rozlicz go osobno.
-- **Nie rozlicza futures, obligacji, CFD, warrantów ani krótkiej sprzedaży akcji.** Takie
-  wiersze są pomijane i zgłaszane w „Wymaga uwagi”. Przy krótkiej sprzedaży pomijany jest
-  także odkup, ale tylko gdy oznaczył go broker (kody `O`/`C` w wyciągu IBKR). DEGIRO takich
-  kodów nie podaje — usuń wtedy obie transakcje i rozlicz je osobno.
+- **Nie rozlicza futures, obligacji, CFD ani warrantów.** Takie wiersze są pomijane
+  i zgłaszane w „Wymaga uwagi”.
+- **Krótka sprzedaż akcji wymaga oznaczenia** — kody `O`/`C` z wyciągu IBKR albo pole „Otwiera
+  czy zamyka” w edycji transakcji (DEGIRO kodów nie podaje). Opłat za pożyczenie akcji
+  i wypłaconych równowartości dywidend kalkulator nie wlicza do kosztów.
 - **Sprzedaż bez zakupu** w wgranych plikach (zwykle brakuje wcześniejszego roku) jest
   pomijana w wyniku i wskazana w „Wymaga uwagi” — dograj starszy wyciąg.
 - **Nie rozlicza pozycji kupionej i sprzedanej w różnych walutach** — zgłasza ją jako błąd.

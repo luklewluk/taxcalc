@@ -94,21 +94,58 @@ niepełnym zbiorze danych podczas awarii NBP lub przy nieobsługiwanej walucie.
 
 #### Krótka sprzedaż akcji
 
-Kalkulator jej nie rozlicza, a w PIT-38 trzeba ją wykazać — dolicz ją samodzielnie.
+Sprzedaż pożyczonych akcji otwiera krótką pozycję, a **odkup** ją zamyka. Dochód ustala się na
+dzień zwrotu pożyczonych papierów (art. 24 ust. 13 ustawy o PIT) jako przychód ze sprzedaży
+pomniejszony o wydatki, w tym na zakup zwróconych papierów (ust. 14). Dlatego:
 
-- **Pomijane są obie strony:** sprzedaż, która otworzyła krótką pozycję, i jej odkup. Odkup
-  pozostawiony w kolejce FIFO stałby się kosztem kolejnej zwykłej sprzedaży. Obie transakcje są
-  wymienione w „Wymaga uwagi”.
-- **Decyduje kod brokera** (`O` — otwarcie, `C` — zamknięcie w Activity Statement), nigdy
-  kolejność wierszy. Sprzedaż bez pokrycia, której broker nie oznaczył jako otwarcia, jest
-  traktowana jak sprzedaż, do której brakuje starszego wyciągu.
-- Kupno `C;O` zamyka krótką sprzedaż i otwiera zwykłą pozycję: do FIFO wchodzi tylko reszta,
+- **Rok podatkowy** wyznacza odkup, nie sprzedaż. Dniem zwrotu jest data transakcji odkupu albo
+  dzień jej rozliczenia, jeśli tak ustawisz [dzień przeliczenia](#dzień-przeliczenia-data-transakcji-albo-dzień-rozliczenia).
+  Pozycja jeszcze nieodkupiona nie jest rozliczana.
+- **Koszt** to odkup, przeliczony kursem sprzed odkupu. Prowizja od sprzedaży jest kosztem po
+  kursie sprzed sprzedaży.
+- **Kurs przychodu** nie wynika wprost z przepisów, więc wybierasz go w Ustawieniach („Krótka
+  sprzedaż akcji”):
+  - *Kurs sprzed dnia sprzedaży* — domyślnie. Przychód ze zbycia papierów powstaje, gdy ich
+    własność przechodzi na nabywcę (art. 17 ust. 1ab pkt 1), a przelicza się go kursem sprzed
+    tego dnia (art. 11a ust. 1).
+  - *Kurs sprzed dnia odkupu* — skoro dochód ustala się na dzień zwrotu papierów, przychód też
+    można przypisać do tego dnia.
+
+Przykład: 10 akcji sprzedanych krótko po 100 USD przy kursie 4,00 i odkupionych po 80 USD przy
+kursie 3,60, bez prowizji.
+
+| Kurs przychodu | Przychód | Koszt | Dochód |
+| --- | --- | --- | --- |
+| Sprzed sprzedaży | 4000,00 PLN | 2880,00 PLN | **1120,00 PLN** |
+| Sprzed odkupu | 3600,00 PLN | 2880,00 PLN | **720,00 PLN** |
+
+**Jak kalkulator rozpoznaje krótką sprzedaż.** Decyduje oznaczenie transakcji, nigdy kolejność
+wierszy — sprzedaż bez pokrycia bez takiego oznaczenia wygląda tak samo jak brak starszego
+wyciągu i tak jest zgłaszana.
+
+- **IBKR:** kody `O` (otwarcie) i `C` (zamknięcie) z wyciągu. Odkup zamyka najstarszą krótką
+  sprzedaż i nigdy nie staje się kosztem zwykłej sprzedaży.
+- **DEGIRO i wiersze wpisane ręcznie:** ustaw w edycji transakcji pole „Otwiera czy zamyka”:
+  „Otwarcie” przy krótkiej sprzedaży i „Zamknięcie” przy odkupie. Kupno bez oznaczenia przy
+  otwartej krótkiej pozycji jest liczone jako zwykłe i trafia do „Wymaga uwagi”.
+- Kupno `C;O` zamyka krótką sprzedaż i otwiera zwykłą pozycję: reszta wchodzi do FIFO
   z proporcjonalną częścią kosztu i prowizji. Gdy krótkiej sprzedaży nie ma w plikach, podziału
   nie da się ustalić i import się zatrzymuje.
+- Odkup bez krótkiej sprzedaży w plikach jest pomijany i zgłaszany — brakuje starszego wyciągu.
 - Akcje dostarczone i sprzedane w tej samej chwili (spread, w którym rozliczono obie opcje) to
-  zwykła para kupna i sprzedaży, bez względu na kody.
-- DEGIRO nie podaje takich kodów. Usuń wtedy krótką sprzedaż razem z odkupem albo ustaw
-  w edycji transakcji pole „Otwiera czy zamyka”.
+  zwykła para kupna i sprzedaży.
+
+**Co trzeba sprawdzić samemu.**
+
+- **Opłaty za pożyczenie akcji i wypłacone równowartości dywidend** nie są wliczane do kosztów,
+  bo nie ma ich w wierszach transakcji. Bez nich dochód może być zawyżony. Równowartość dywidendy
+  potrącona w sekcji `Payment In Lieu Of Dividends` wygląda jak korekta: jeśli w tym samym roku
+  była dywidenda z tego papieru, może ją obniżyć. Kalkulator wymienia takie wiersze w „Wymaga
+  uwagi”.
+- **Giełdy poza Unią Europejską.** Art. 24 ust. 13 mówi o krótkiej sprzedaży na rynku
+  regulowanym i nie ma potwierdzenia, że obejmuje np. giełdy w USA. Kalkulator liczy je tak samo,
+  a w „Wymaga uwagi” wskazuje sprzedaże, których nie odkupiono w całości w tym samym roku — tylko
+  wtedy odpowiedź zmienia rok podatkowy.
 
 #### Wskazanie partii zamiast FIFO
 
@@ -302,7 +339,9 @@ zawsze. Prowizja **zakupu** jest przez to w koszcie nabycia. Prowizję i AutoFX 
 broker już potrącił z wpływu, dlatego kalkulator dolicza je z powrotem do przychodu
 (przychodem jest kwota należna, art. 17 ust. 1 pkt 6 lit. a) i jednocześnie ujmuje jako koszt
 uzyskania przychodu (art. 22, art. 23 ust. 1 pkt 38) po kursie z dnia sprzedaży. Dochód
-i podatek się nie zmieniają — zmienia się tylko rozbicie na pola przychodu i kosztów.
+i podatek się nie zmieniają — zmienia się tylko rozbicie na pola przychodu i kosztów. Wyjątkiem
+są opcje wystawione i krótka sprzedaż z przychodem po kursie odkupu: tam przychód i prowizja od
+sprzedaży mają różne kursy.
 
 Prowizja może być większa niż wpływ, np. przy opcji sprzedanej za 1,00 USD z prowizją 1,05 USD.
 Kwota rozliczona jest wtedy ujemna (-0,05 USD), ale przychodem nadal jest 1,00 USD, a kosztem

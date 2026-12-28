@@ -74,8 +74,10 @@ Ten modules under `src/`, ordered from the inside out:
   (one closed position) and `UnmatchedSell` (reported, never thrown - a review item, not a
   failed import, see the invariants). Partially consumed lots are prorated exactly
   and the final slice of a lot receives the exact remaining balance, so prorated parts sum
-  back to the lot total. Buy lots are never filtered by year. A pool of **options** goes
-  through `matchOptionPool()` instead (stock matching is untouched): either side may open,
+  back to the lot total. Buy lots are never filtered by year. A declared **short sale of
+  shares** waits in a second queue of `matchSymbol()` for its cover, and the two become a
+  `FifoMatch` with `PositionDirection::Short` (see the invariants). A pool of **options** goes
+  through `matchOptionPool()` instead: either side may open,
   the trade's declared `PositionEffect` decides, and what cannot be matched is a
   `FifoViolation` (a close with nothing to close is a review item, the rest are fatal). A pool
   mixing stocks and options is a violation. `FifoResult::$openPositions` lists what every
@@ -101,7 +103,8 @@ Ten modules under `src/`, ordered from the inside out:
 - **Model** — `ClosedPosition`, `Dividend`, and `AccountFee`, the normalized settlement
   records. Editable records carry stable form IDs in addition to content fingerprints.
   `ClosedPosition` carries `InstrumentKind` and `PositionDirection`; build it from a match
-  with `ClosedPosition::fromMatch()` so neither can be dropped.
+  with `ClosedPosition::fromMatch()` so neither can be dropped. `ShortSaleRate` (a setting)
+  rides on the position and says which day's rate converts the proceeds of a short sale.
 - **CurrencyRate** — `ExchangeInterface` → `NbpExchange` implements the D-1 rule and
   passes PLN through at rate 1 without any lookup. `NbpRateProviderInterface` is
   implemented by `DatabaseNbpRateProvider`, which serves the D-1 rate from published table A
@@ -343,8 +346,8 @@ Ten modules under `src/`, ordered from the inside out:
   recalculation, linked to the row, and the controller drops the import's copy so it is listed
   once. It does not block the result: the user decided they want every other figure while
   they add the missing year. An option close with nothing to close (`UnmatchedClose`) is
-  treated the same, and so are the two sides of a short sale; the other FIFO violations
-  contradict the data and still block.
+  treated the same, and so is the cover of a short sale that is not in the files; the other
+  FIFO violations contradict the data and still block.
 - **Options settle when the position closes, never when it opens.** Art. 17 ust. 1 pkt 10 and
   ust. 1b, art. 23 ust. 1 pkt 38a; KIS 0113-KDIPT2-3.4011.645.2025.3.KKA of 2025-11-07 - no
   "premium on receipt" setting. Przychód is always the sell leg and koszt the buy leg; for a
@@ -355,23 +358,36 @@ Ten modules under `src/`, ordered from the inside out:
 - **Only an option's closing leg may be nothing, and then without a fee.** Expiry (`Ep`) and
   assignment/exercise with physical delivery close at nothing (`ClosedPosition::closedAtNothing()`
   - ask that, never `isZero()`: a sale that nets zero after its fee is an ordinary trade, with a
-  settlement day). A `ClosedPosition` in a stock is never short.
+  settlement day).
 - **A sale's settled cash may be zero or below, when its fee explains it.** The minimum commission
   can exceed what a cheap option brings (1.00 - 1.05). `Trade::$grossAmount` then keeps its sign -
   read it through `settledCash()`, never `abs()`, which would raise the przychód by twice the
   shortfall. What has to be positive is the cash with the fees back: checked per row by the
   importers and `RowFormMapper`, and per slice (zero allowed, rounding) by `ClosedPosition`.
   `FifoMatcher::netOfSlice()` keeps each slice of such a sale between zero and what is left.
-- **A short sale of shares leaves with its cover, and only the broker's code names either.** It is
-  not settled. `matchSymbol()` keeps both sides out of the queue as review findings
-  (`StockShortSale`, `StockShortCover`) - a cover kept as a lot became the cost of the next sale.
-  A buy coded `C` is a cover, `C;O` a cover plus a lot with the rest (without its short sale in
-  the files: fatal, nothing says how to split it); what a sale coded `O` leaves uncovered is a
-  short, and so is that of a `C;O` which did close some lot. Every other uncovered sale stays an
-  `UnmatchedSell`: row order never decides, a missing earlier statement looks the same.
-  `Trade::$effect` is optional for a stock, round-trips in the existing form field and stays out
-  of `Trade::id()`. `deliveriesInBeforeOut()` drops it from buys delivered in the same instant as
-  a sale, because there the buy is put first. `FifoViolationKind::isReview()` decides what blocks.
+- **A short sale of shares settles with its cover, in the cover's year.** Art. 24 ust. 13-14:
+  przychód is the sale, koszt the cover, `taxYear()` the cover's (moved only by the settlement
+  cycle). The law names no rate for the proceeds, so `WorkbenchSettings::$shortSaleRate` decides:
+  `sale` (default) or `cover`. `WorkbenchCalculator::settle()` puts it on the position, only
+  `revenueDate()` reads it, and it never moves a year or a fingerprint. The fee of the sale keeps
+  the sale's rate either way, so under `cover` the split changes the income, as for a written
+  option (`StockTaxResult::hasShortSalesAtCoverRate()`).
+- **Only the declared code makes a trade a short sale or its cover.** `Trade::$effect` comes from
+  IBKR's `O`/`C` or from the form (DEGIRO, typed rows); it is optional for a stock and stays out
+  of `Trade::id()`. What a sale coded `O` leaves uncovered is a short, and so is that of a `C;O`
+  which did close some lot. Every other uncovered sale stays an `UnmatchedSell`: row order never
+  decides, a missing earlier statement looks the same. A buy coded `C` closes shorts and is never
+  a lot - kept as one it became the cost of the next sale; what finds no short sale is left out
+  (`StockShortCover`, review). `C;O` closes shorts and the rest is a lot (without its short sale
+  in the files: fatal, nothing says how to split it). An uncoded buy while a short is open stays
+  an ordinary lot and is asked about once per queue (`StockShortUndeclaredBuy`, review). A coded
+  buy listed just before a short sale of the same instant (`deliveriesInBeforeOut()`) is that
+  sale's lot: `soldShortAtOnce()`. `FifoViolationKind::isReview()` decides what blocks.
+- **`ShortSaleReview` says what the short sale figures leave out.** Once per year with a cover:
+  borrow fees and payments in lieu of dividends are not in the costs. Per sale made outside the
+  EU and not fully covered in its own year: no ruling confirms that art. 24 ust. 13 ("rynek
+  regulowany") reaches such an exchange, and only then does the answer move a year. The rate is a
+  setting and is never an item. `SettlementResult::$shortSales` carries every year's.
 - **An option trade declares whether it opens or closes.** IBKR's `O`/`C` codes become
   `Trade::$effect` (`C;O` = close then open with the rest); the form requires it for `OPT`.
   Inferring it from row order would let a buy-to-close whose writing sale was not uploaded
@@ -381,9 +397,10 @@ Ten modules under `src/`, ordered from the inside out:
   at the strike; the option settles separately on the assignment day. An `A`/`Ex` option row
   at zero without a Stocks row of its underlying that day was cash-settled with the amount
   missing (index options) - fatal.
-- **Option identity stays out of stock hashes.** `Trade::id()`, `ClosedPosition::fingerprint()`
-  and the Activity Statement synthetic IDs append kind/effect/direction *only* for options, so
-  every stock ID a workbench posted before options existed keeps matching.
+- **Option identity stays out of ordinary stock hashes.** `Trade::id()`, `ClosedPosition::fingerprint()`
+  and the Activity Statement synthetic IDs append kind/effect/direction *only* for options - the
+  fingerprint also for a short sale - so every stock ID a workbench posted before they existed
+  keeps matching.
 - **One ISIN is one queue, and a currency change closes the door.** Keying the DEGIRO queue
   per currency would leave a cross-currency sale uncovered and drop its gain. So the queue
   is per ISIN, and a lot opened in a different currency than the sale closing it is a fatal

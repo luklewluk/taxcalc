@@ -585,7 +585,7 @@ final class IbkrActivityStatementImporterTest extends TestCase
     }
 
     /** Shares of a call assigned without shares in the account: the broker sells short. */
-    public function testAShortSaleFromAnAssignmentAndItsCoverAreLeftOutAndReported(): void
+    public function testAShortSaleFromAnAssignmentSettlesAgainstItsCover(): void
     {
         $call = 'AAA 17APR26 100 C';
         $result = $this->import(self::statement([
@@ -603,14 +603,11 @@ final class IbkrActivityStatementImporterTest extends TestCase
 
         self::assertSame([], $result->errors());
         $shares = array_values(array_filter($result->positions, static fn ($p): bool => 'AAA' === $p->symbol));
-        self::assertCount(1, $shares);
-        self::assertSame('9000.00', (string) $shares[0]->buyAmount->value());
-
-        $codes = array_values(array_filter(array_map(
-            static fn (ImportMessage $m): ?string => $m->code,
-            self::ofLevel($result->messages, MessageLevel::Review),
-        )));
-        self::assertSame(['fifo.stock_short_sale', 'fifo.stock_short_cover'], $codes);
+        self::assertSame(
+            [['10300.00', '10000.00', true], ['9000.00', '9500.00', false]],
+            array_map(static fn ($p): array => [(string) $p->buyAmount->value(), (string) $p->sellAmount->value(), $p->isShort()], $shares),
+        );
+        self::assertSame([], array_filter(array_map(static fn (ImportMessage $m): ?string => $m->code, $result->messages)));
     }
 
     public function testACoverThatAlsoOpensWithoutItsShortSaleStopsTheImport(): void
@@ -646,6 +643,7 @@ final class IbkrActivityStatementImporterTest extends TestCase
         self::assertCount(1, $shares);
         self::assertSame('10500.00', (string) $shares[0]->buyAmount->value());
         self::assertSame('10000.00', (string) $shares[0]->sellAmount->value());
+        self::assertFalse($shares[0]->isShort());
         self::assertStringNotContainsString('rótk', self::joined($result->messages));
     }
 

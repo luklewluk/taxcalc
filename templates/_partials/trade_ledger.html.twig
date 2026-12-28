@@ -53,8 +53,11 @@
                                     <span>zamknięta</span>
                                 {% elseif group.isOption %}
                                     <span>otwarta: {{ group.openQuantity }} {{ unit }}</span>
-                                {% else %}
+                                {% elseif not group.openQuantity.isZero %}
                                     <span>w portfelu {{ group.openQuantity }} {{ unit }}</span>
+                                {% endif %}
+                                {% if group.openShortQuantity and not group.openShortQuantity.isZero %}
+                                    <span>krótka pozycja {{ group.openShortQuantity }} {{ unit }}</span>
                                 {% endif %}
                             {% endif %}
                             {% if group.mixedKinds %}<span class="flag flag--error">akcje i opcje w jednej puli FIFO</span>{% endif %}

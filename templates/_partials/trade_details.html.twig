@@ -27,7 +27,7 @@
         {% if detail.closes is not empty %}
             {% include '_partials/trade_match_table.html.twig' with {
                 matches: detail.closes,
-                caption: is_option and row.side == 'BUY' ? 'Zamyka wystawione kontrakty' : 'Zamyka partie',
+                caption: detail.coversShort ? (is_option ? 'Zamyka wystawione kontrakty' : 'Zamyka krótką sprzedaż') : 'Zamyka partie',
                 other: 'Otwarcie',
             } %}
             {% if detail.closes|filter(m => m.match.lotMethod.value == 'specific')|length > 0 %}
@@ -56,7 +56,8 @@
         {% if detail.openQuantity %}
             <p class="trade-details__open">
                 Pozostaje otwarte: <strong>{{ detail.openQuantity }} {{ is_option ? 'kontr.' : 'szt.' }}</strong>
-                {% if is_option %}({{ detail.openDirection and detail.openDirection.value == 'short' ? 'wystawione' : 'kupione' }}){% endif %}
+                {% set open_short = detail.openDirection and detail.openDirection.value == 'short' %}
+                {% if is_option %}({{ open_short ? 'wystawione' : 'kupione' }}){% elseif open_short %}(krótka sprzedaż){% endif %}
                 — nic do rozliczenia, dopóki pozycja się nie zamknie.
             </p>
         {% elseif detail.closes is empty and detail.closedBy is empty and detail.notices is empty %}
@@ -67,7 +68,8 @@
             <p class="note">
                 Podatek 19% jest tu podany informacyjnie. W zeznaniu liczy się dochód z całego roku, zaokrąglony
                 do pełnych złotych, a straty z innych transakcji go obniżają.
-                {% if is_option %}Opcję rozliczamy w dniu zamknięcia pozycji, nigdy w dniu otwarcia.{% endif %}
+                {% if is_option %}Opcję rozliczamy w dniu zamknięcia pozycji, nigdy w dniu otwarcia.
+                {% elseif detail.opensShort or detail.coversShort %}Krótką sprzedaż rozliczamy w dniu odkupu.{% endif %}
             </p>
         {% endif %}
     {% endif %}

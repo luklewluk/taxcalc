@@ -27,8 +27,10 @@ final readonly class InstrumentGroup
         public int $blankCountries,
         /** The country group of the blank rows, so the header can point at its fix. */
         public string $countryGroupId,
-        /** `null` without a FIFO run. */
+        /** Shares held or contracts open; `null` without a FIFO run. */
         public ?Decimal $openQuantity,
+        /** Shares sold short and not covered yet. */
+        public ?Decimal $openShortQuantity,
         public ?PositionDirection $direction,
         public array $entries,
     ) {
@@ -36,6 +38,7 @@ final readonly class InstrumentGroup
 
     public function isClosed(): bool
     {
-        return null !== $this->openQuantity && $this->openQuantity->isZero();
+        return null !== $this->openQuantity && $this->openQuantity->isZero()
+            && (null === $this->openShortQuantity || $this->openShortQuantity->isZero());
     }
 }

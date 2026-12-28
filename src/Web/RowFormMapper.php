@@ -203,7 +203,9 @@ final readonly class RowFormMapper
                     $total,
                     '' === $externalId ? null : $externalId,
                     $this->str($row, 'source'),
-                    new InstrumentDetails($name, $country),
+                    // The venue names the market a leg settles on, whatever
+                    // country the row declares.
+                    new InstrumentDetails($name, $country, $this->str($row, 'exchange')),
                     externalIdReported: '' !== $externalId,
                     unitPrice: $unitPrice,
                     broker: $broker,

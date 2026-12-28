@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Fifo;
 
 /**
- * Why a trade could not be matched. What {@see isReview()} names is left out
- * and reported; every other kind contradicts the data and blocks, because
- * settling around it would drop a premium or a cost silently.
+ * Why a trade could not be matched. What {@see isReview()} names is reported and
+ * the rest of the result stands; every other kind contradicts the data and
+ * blocks, because settling around it would drop a premium or a cost silently.
  */
 enum FifoViolationKind: string
 {
@@ -23,12 +23,17 @@ enum FifoViolationKind: string
     /** An option trade that does not say whether it opens or closes. */
     case MissingEffect = 'option_effect_missing';
 
-    // Short sales of shares are not settled, so both sides stay out of the
-    // queue. Only the broker's own code makes a trade one of them.
-    /** The part of a stock sale that opened a short position. */
-    case StockShortSale = 'stock_short_sale';
-    /** The part of a stock buy that covered one - never a lot, or it would become the cost of a later sale. */
+    // Short sales of shares. Only the declared code makes a trade one side.
+    /**
+     * The part of a cover whose short sale is not in the files. Left out, and
+     * never a lot, or it would become the cost of a later sale.
+     */
     case StockShortCover = 'stock_short_cover';
+    /**
+     * A buy without a code while a short sale is open: it may cover it. Kept as
+     * a purchase until the user says otherwise.
+     */
+    case StockShortUndeclaredBuy = 'stock_short_undeclared_buy';
     /** A buy that covers and opens (`C;O`) while the short sale is not in the files: nothing says how to split it. */
     case StockShortOpeningMissing = 'stock_short_opening_missing';
 
@@ -47,11 +52,11 @@ enum FifoViolationKind: string
     /** Lots were named for a trade that is not a stock sale. */
     case AssignmentNotASale = 'lot_not_a_sale';
 
-    /** Left out of the result and reported, instead of blocking it. */
+    /** Reported for the user to check, instead of blocking the result. */
     public function isReview(): bool
     {
         return match ($this) {
-            self::UnmatchedClose, self::StockShortSale, self::StockShortCover => true,
+            self::UnmatchedClose, self::StockShortCover, self::StockShortUndeclaredBuy => true,
             default => false,
         };
     }

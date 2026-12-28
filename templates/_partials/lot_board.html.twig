@@ -13,7 +13,8 @@
         <h3 id="lot-board-title">Partie i zamknięcia</h3>
         <p class="note">
             Domyślnie sprzedaż zamyka najstarsze partie (FIFO). Jeśli broker pozwolił wskazać, którą partię
-            sprzedajesz, odwzoruj to przyciskiem „Zmień partie” przy sprzedaży.
+            sprzedajesz, odwzoruj to przyciskiem „Zmień partie” przy sprzedaży. Krótką sprzedaż zamyka jej odkup,
+            od najstarszej.
         </p>
     </div>
 
@@ -51,11 +52,13 @@
                     {% if queue.openings is empty %}<p class="note">Brak otwarć.</p>{% endif %}
                     <ol class="lot-list">
                         {% for lot in queue.openings %}
+                            {% set short_sale = not queue.isOption and (lot.row.side ?? '') == 'SELL' %}
                             <li class="lot" id="lot-open-{{ lot.tradeId }}">
                                 <p class="lot__head">
                                     <span class="lot__label">{{ lot.label }}</span>
                                     <span class="lot__date">{{ lot.row.date ?? '' }}</span>
                                     <span class="lot__qty">{{ lot.quantity ?? lot.row.quantity ?? '' }} {{ unit }}</span>
+                                    {% if short_sale %}<span class="lot__kind">krótka sprzedaż</span>{% endif %}
                                     <a class="lot__trade" href="#row-{{ lot.tradeId }}">transakcja</a>
                                 </p>
                                 {% if lot.closedBy is not empty %}
@@ -66,7 +69,7 @@
                                     </ul>
                                 {% endif %}
                                 {% if lot.remaining.positive %}
-                                    <p class="lot__open">{{ lot.closedBy is empty ? 'nieprzypisana · ' : '' }}{{ queue.isOption ? 'otwarte' : 'w portfelu' }} {{ lot.remaining }} {{ unit }}</p>
+                                    <p class="lot__open">{{ lot.closedBy is empty and not short_sale ? 'nieprzypisana · ' : '' }}{{ queue.isOption ? 'otwarte' : (short_sale ? 'otwarta krótka' : 'w portfelu') }} {{ lot.remaining }} {{ unit }}</p>
                                 {% endif %}
                             </li>
                         {% endfor %}
@@ -83,7 +86,9 @@
                                     <span class="lot__label">{{ close.label }}</span>
                                     <span class="lot__date">{{ close.row.date ?? '' }}</span>
                                     <span class="lot__qty">{{ close.quantity ?? close.row.quantity ?? '' }} {{ unit }}</span>
-                                    {% if not queue.isOption and not close.shortOnly %}
+                                    {% if close.coversShort %}
+                                        <span class="lot__kind">odkup</span>
+                                    {% elseif not queue.isOption %}
                                         <span class="lot-method lot-method--{{ close.specific ? 'specific' : 'fifo' }}">{{ close.specific ? 'wskazane' : 'FIFO' }}</span>
                                     {% endif %}
                                     <a class="lot__trade" href="#row-{{ close.tradeId }}">transakcja</a>

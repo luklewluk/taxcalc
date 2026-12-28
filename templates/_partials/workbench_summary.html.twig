@@ -39,12 +39,19 @@
                 <div><dt>Pole {{ form_map.foreign_stock_tax }} — podatek zapłacony za granicą</dt><dd>brak danych</dd></div>
                 <div><dt>Pole {{ form_map.stock_tax_due }} — podatek należny (wkład)</dt><dd>{{ stock.taxRoundedToZloty|money }} zł</dd></div>
             </dl>
+            {% set split_moves_income = [] %}
+            {% if stock.hasWrittenOptions %}
+                {% set split_moves_income = split_moves_income|merge(['przy opcji wystawionej prowizja od wystawienia jest przeliczana kursem z dnia wystawienia, a przychód z dnia zamknięcia']) %}
+            {% endif %}
+            {% if stock.hasShortSalesAtCoverRate %}
+                {% set split_moves_income = split_moves_income|merge(['przy krótkiej sprzedaży prowizja od sprzedaży jest przeliczana kursem z dnia sprzedaży, a przychód z dnia odkupu']) %}
+            {% endif %}
             {# .zero would resolve to the static Amount::zero() factory, not isZero(). #}
             {% if not stock.disposalCost.isZero %}
                 <p class="reconciliation">
                     W przychodzie i w kosztach: <strong>{{ stock.disposalCost|money }} zł</strong>
                     prowizji i opłat AutoFX od sprzedaży. Przychodem jest kwota należna, a te opłaty
-                    są kosztem odpłatnego zbycia{{ stock.hasWrittenOptions ? ' — przy opcji wystawionej prowizja od wystawienia jest przeliczana kursem z dnia wystawienia, a przychód z dnia zamknięcia' : ' — dochód jest ten sam' }}.
+                    są kosztem odpłatnego zbycia — {{ split_moves_income is empty ? 'dochód jest ten sam' : split_moves_income|join('; ') }}.
                 </p>
             {% endif %}
             {% if stock.hasOptions %}

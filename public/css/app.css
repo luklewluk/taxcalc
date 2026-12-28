@@ -2600,6 +2600,7 @@ a.flag { text-decoration: underline; }
 .lot__label { font-weight: 700; }
 .lot__date { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .lot__qty { font-variant-numeric: tabular-nums; }
+.lot__kind { color: var(--warning); font-size: 0.8125rem; font-weight: 650; }
 .lot__trade { margin-left: auto; font-size: 0.8125rem; }
 
 .lot__links,

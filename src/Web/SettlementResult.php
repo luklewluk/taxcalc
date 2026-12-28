@@ -23,6 +23,7 @@ final readonly class SettlementResult
      * @param list<OpenPosition>         $openPositions
      * @param list<UnmatchedSell>        $unmatchedSells
      * @param list<FifoViolation>        $violations
+     * @param list<ShortSale>            $shortSales     short sales of shares, one per cover and one per open rest
      */
     public function __construct(
         public array $positions,
@@ -33,6 +34,7 @@ final readonly class SettlementResult
         public array $openPositions = [],
         public array $unmatchedSells = [],
         public array $violations = [],
+        public array $shortSales = [],
     ) {
     }
 }

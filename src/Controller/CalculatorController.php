@@ -31,6 +31,7 @@ use App\Web\DiagnosticLevel;
 use App\Web\Ledger\TradeLedgerBuilder;
 use App\Web\RowFormMapper;
 use App\Web\SettlementResult;
+use App\Web\ShortSaleReview;
 use App\Web\SettingsProvider;
 use App\Web\TaxFormMap;
 use App\Web\Lots\LotBoardBuilder;
@@ -100,6 +101,8 @@ use Symfony\Component\Routing\Attribute\Route;
  *     credit_method_help: array<string, string>,
  *     settlement_cycles: array<string, string>,
  *     settlement_cycle_help: array<string, string>,
+ *     short_sale_rates: array<string, string>,
+ *     short_sale_rate_help: array<string, string>,
  *     account_fee_treatments: array<string, string>,
  *     account_fee_treatment_help: array<string, string>,
  *     fee_categories: list<string>,
@@ -116,11 +119,11 @@ final class CalculatorController extends AbstractController
 {
     /**
      * Import findings that {@see WorkbenchCalculator::settle()} reports again on
-     * every post (a sale or an option close an earlier statement would cover, a
-     * short sale of shares and its cover).
+     * every post (a sale, an option close or a cover of a short sale that an
+     * earlier statement would match, a buy that may be such a cover).
      */
     private const array WORKBENCH_RAISED_IMPORT_CODES = [
-        'fifo.unmatched_sell', 'fifo.option_unmatched_close', 'fifo.stock_short_sale', 'fifo.stock_short_cover',
+        'fifo.unmatched_sell', 'fifo.option_unmatched_close', 'fifo.stock_short_cover', 'fifo.stock_short_undeclared_buy',
     ];
 
     private const string CSRF_TOKEN_ID = 'kalkulator';
@@ -199,6 +202,7 @@ final class CalculatorController extends AbstractController
             $request->request->get('credit_method'),
             $request->request->get('settlement_cycle'),
             $request->request->get('account_fees'),
+            $request->request->get('short_sale_rate'),
         );
         $hasCurrentState = [] !== $request->request->all('trades')
             || [] !== $request->request->all('dividends')
@@ -432,6 +436,7 @@ final class CalculatorController extends AbstractController
             $request->request->get('credit_method'),
             $request->request->get('settlement_cycle'),
             $request->request->get('account_fees'),
+            $request->request->get('short_sale_rate'),
         );
 
         // Before the explicit action on purpose: a click on a bulk button is a
@@ -512,9 +517,13 @@ final class CalculatorController extends AbstractController
         $report = null;
         $hasBlocking = [] !== $state['errors'] || $this->hasBlocking($diagnostics);
         if (!$hasBlocking) {
-            $settlement = $this->workbenchCalculator->settle($state['trades'], $state['lotAssignments'], $state['settings']->settlementCycle);
+            $settlement = $this->settle($state);
             $state['errors'] = [...$state['errors'], ...$settlement->errors];
-            $diagnostics = $this->uniqueDiagnostics([...$diagnostics, ...$settlement->diagnostics]);
+            $diagnostics = $this->uniqueDiagnostics([
+                ...$diagnostics,
+                ...$settlement->diagnostics,
+                ...ShortSaleReview::inspect($settlement->shortSales, $state['year']),
+            ]);
             $hasBlocking = [] !== $state['errors'] || $this->hasBlocking($diagnostics);
         }
 
@@ -570,6 +579,8 @@ final class CalculatorController extends AbstractController
             'credit_method_help' => $this->settingsProvider->creditMethodHelp(),
             'settlement_cycles' => $this->settingsProvider->settlementCycles(),
             'settlement_cycle_help' => $this->settingsProvider->settlementCycleHelp(),
+            'short_sale_rates' => $this->settingsProvider->shortSaleRates(),
+            'short_sale_rate_help' => $this->settingsProvider->shortSaleRateHelp(),
             'account_fee_treatments' => $this->settingsProvider->accountFeeTreatments(),
             'account_fee_treatment_help' => $this->settingsProvider->accountFeeTreatmentHelp(),
             'fee_categories' => AccountFeeCategory::values(),
@@ -582,6 +593,17 @@ final class CalculatorController extends AbstractController
         ];
 
         return ['state' => $state, 'context' => $context, 'settlement' => $settlement];
+    }
+
+    /** @param WorkbenchState $state */
+    private function settle(array $state): SettlementResult
+    {
+        return $this->workbenchCalculator->settle(
+            $state['trades'],
+            $state['lotAssignments'],
+            $state['settings']->settlementCycle,
+            $state['settings']->shortSaleRate,
+        );
     }
 
     /** @param WorkbenchState $state */
@@ -609,7 +631,7 @@ final class CalculatorController extends AbstractController
         // are not merged: the panel lists what blocks the result, and FIFO's
         // own items join it once the result is computed again.
         if (null === $settlement && $state['tradesComplete'] && [] !== $state['trades']) {
-            $settlement = $this->workbenchCalculator->settle($state['trades'], $state['lotAssignments'], $state['settings']->settlementCycle);
+            $settlement = $this->settle($state);
         }
 
         $context['trade_ledger'] = $this->tradeLedgerBuilder->build(

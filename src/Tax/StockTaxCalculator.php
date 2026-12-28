@@ -31,6 +31,10 @@ use App\Tax\Result\CalculatedAccountFee;
  * which for a written option is the closing buy, not the day the premium was
  * received; each cost keeps the rate of the day it was paid (art. 11a ust. 2),
  * so the commission on writing an option uses the writing day's rate.
+ *
+ * A short sale of shares settles on its cover too (art. 24 ust. 13). The rate of
+ * its przychód is a setting, {@see \App\Model\ShortSaleRate}, which arrives with
+ * the position; its fee keeps the rate of the sale either way.
  */
 final readonly class StockTaxCalculator
 {

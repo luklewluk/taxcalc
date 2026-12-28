@@ -59,18 +59,19 @@ final readonly class FifoViolation
                 $this->symbol,
                 $day,
             ),
-            FifoViolationKind::StockShortSale => sprintf(
-                'Krótka sprzedaż %s z dnia %s (%s szt.) nie jest rozliczana, więc została pominięta '
-                .'- tak samo jak jej odkup. Rozlicz ją samodzielnie: przychód i koszt krótkiej sprzedaży '
-                .'też wykazuje się w PIT-38.',
+            FifoViolationKind::StockShortCover => sprintf(
+                'Kupno %s z dnia %s (%s szt.) to odkup krótkiej sprzedaży, której nie ma w wgranych plikach. '
+                .'Zostało pominięte w rozliczeniu i nie jest kosztem żadnej innej sprzedaży. Najpewniej '
+                .'brakuje wyciągu za wcześniejszy rok: zacznij nowe rozliczenie i wgraj wszystkie wyciągi '
+                .'od roku tej krótkiej sprzedaży.',
                 $this->symbol,
                 $day,
                 (string) $this->quantity,
             ),
-            FifoViolationKind::StockShortCover => sprintf(
-                'Kupno %s z dnia %s (%s szt.) to według brokera odkup krótkiej sprzedaży, której kalkulator '
-                .'nie rozlicza. Zostało pominięte i nie jest kosztem żadnej innej sprzedaży - uwzględnij je, '
-                .'rozliczając krótką sprzedaż samodzielnie.',
+            FifoViolationKind::StockShortUndeclaredBuy => sprintf(
+                'Kupno %s z dnia %s (%s szt.) następuje przy otwartej krótkiej sprzedaży, a transakcja nie mówi, '
+                .'czy ją zamyka. Policzono je jako zwykłe kupno. Jeśli to odkup, wybierz w edycji transakcji '
+                .'„Zamknięcie”; jeśli nie - „Otwarcie”.',
                 $this->symbol,
                 $day,
                 (string) $this->quantity,

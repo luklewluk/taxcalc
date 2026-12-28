@@ -106,17 +106,6 @@ final readonly class Trade
         return $this->isBuy() ? $this->grossAmount->abs() : $this->grossAmount;
     }
 
-    /** The same trade without the broker's open / close code. A stock keeps its {@see id()}. */
-    public function withoutEffect(): self
-    {
-        return new self(
-            $this->symbol, $this->date, $this->quantity, $this->grossAmount, $this->externalId,
-            $this->source, $this->instrument, $this->fillOrdinal, $this->externalIdReported, $this->unitPrice,
-            $this->executionVenue, $this->broker, $this->commission, $this->autoFx, $this->stableId,
-            $this->fifoPool, $this->kind,
-        );
-    }
-
     /**
      * The same purchase with a cost the trade file did not carry - a transaction
      * tax booked on the account statement - added to its settled cash and its

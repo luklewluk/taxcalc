@@ -16,9 +16,9 @@ use App\Money\Decimal;
  * consumed, its cost is prorated; the final slice of a lot always receives the
  * exact remaining balance so prorated parts sum back to the lot total.
  *
- * Short sales of shares are not settled. The broker's code ({@see PositionEffect})
- * marks both sides, and both stay out of the queue as review findings: a cover
- * kept as a lot would become the cost of a later sale.
+ * A short sale of shares opens a position of its own, which its cover closes,
+ * oldest first. Only the declared {@see PositionEffect} makes a trade either
+ * side: a cover kept as a lot would become the cost of a later sale.
  *
  * Buy lots are never filtered by year: an opening trade from an earlier tax
  * year stays available to match a sale in the year being settled.
@@ -120,7 +120,10 @@ final class FifoMatcher
                 }
             }
 
-            return $this->matchSymbol($queue, $assignments, $index, $saleId)->openPositions;
+            return array_values(array_filter(
+                $this->matchSymbol($queue, $assignments, $index, $saleId)->openPositions,
+                static fn (OpenPosition $position): bool => PositionDirection::Long === $position->direction,
+            ));
         }
 
         return null;
@@ -243,8 +246,8 @@ final class FifoMatcher
      * Closes as much of `$closer` as the open lots allow, oldest lot first.
      *
      * For a long position the lot is the buy and the closer the sell; for a
-     * written one the lot is the sell (the premium received) and the closer
-     * the buy. Slicing is the same as for stocks: the closer is prorated, the
+     * written option or a short sale the lot is the sell and the closer the
+     * buy. Slicing is the same as for stocks: the closer is prorated, the
      * lot gives up exact remainders.
      *
      * @param list<OpenLot> $lots
@@ -305,7 +308,7 @@ final class FifoMatcher
                 $sell->id(),
                 $buy->unitPrice,
                 $sell->unitPrice,
-                InstrumentKind::Option,
+                $closer->kind,
                 $direction,
             );
 
@@ -374,16 +377,16 @@ final class FifoMatcher
         /** @var array<string, true> $buys buy ids of this queue */
         $buys = [];
         foreach ($trades as $trade) {
-            // A buy that only covers a short sale is no lot.
+            // A buy that only covers a short sale is no lot to name.
             if ($trade->isBuy() && PositionEffect::Close !== $trade->effect) {
                 $buys[$trade->id()] = true;
             }
         }
         /** @var array<string, OpenLot> $lotsById the buys seen so far */
         $lotsById = [];
-        // Shares sold short in this queue and not covered yet; it only says how
-        // to split a buy that covers and opens.
-        $short = Decimal::zero();
+        /** @var list<OpenLot> $shortLots short sales waiting for their cover */
+        $shortLots = [];
+        $askedAboutCover = false;
 
         // Counted per symbol, not per run: the ordinal only has to separate two
         // otherwise identical matches of *this* queue. Numbering across symbols
@@ -392,30 +395,46 @@ final class FifoMatcher
         // added to the upload.
         $sequence = 0;
 
-        foreach ($trades as $trade) {
+        foreach ($trades as $position => $trade) {
             if (null !== $stopBefore && $trade->id() === $stopBefore) {
                 break;
             }
 
             if ($trade->isBuy()) {
-                $covered = match ($trade->effect) {
-                    PositionEffect::Close => $trade->quantity,
-                    PositionEffect::CloseThenOpen => $short->min($trade->quantity),
-                    default => Decimal::zero(),
-                };
-                if (PositionEffect::CloseThenOpen === $trade->effect && !$covered->isPositive()) {
-                    $violations[] = self::violation(FifoViolationKind::StockShortOpeningMissing, $trade, $trade->quantity);
-
-                    continue;
-                }
-
                 $lot = new OpenLot($trade);
-                if ($covered->isPositive()) {
-                    $violations[] = self::violation(FifoViolationKind::StockShortCover, $trade, $covered);
-                    $short = $short->minus($short->min($covered));
-                    // The covered part leaves with its share of cost and fees.
-                    $lot->take($covered);
-                    $lot->takeFees($covered, $trade->quantity);
+
+                if (in_array($trade->effect, [PositionEffect::Close, PositionEffect::CloseThenOpen], true)) {
+                    [$covers, $left] = $this->closeAgainst($shortLots, $trade, PositionDirection::Short, $sequence);
+                    $matches = [...$matches, ...$covers];
+                    [$quantityLeft, $amountLeft, $commissionLeft, $autoFxLeft] = $left;
+                    if (!$quantityLeft->isPositive()) {
+                        continue;
+                    }
+
+                    // Covers a short sale listed right after it: the two settle
+                    // as one pair, so the sale finds these shares as a lot.
+                    $pairedWithSale = $quantityLeft->min(self::soldShortAtOnce($trades, $position));
+
+                    if (PositionEffect::CloseThenOpen === $trade->effect && [] === $covers && !$pairedWithSale->isPositive()) {
+                        $violations[] = self::violation(FifoViolationKind::StockShortOpeningMissing, $trade, $trade->quantity);
+
+                        continue;
+                    }
+
+                    $lot = OpenLot::remainderOf($trade, $quantityLeft, $amountLeft, $commissionLeft, $autoFxLeft);
+                    $uncovered = PositionEffect::Close === $trade->effect ? $quantityLeft->minus($pairedWithSale) : Decimal::zero();
+                    if ($uncovered->isPositive()) {
+                        // Its short sale is not in the files. No lot, and it
+                        // leaves with its share of cost and fees.
+                        $violations[] = self::violation(FifoViolationKind::StockShortCover, $trade, $uncovered);
+                        $lot->take($uncovered);
+                        $lot->takeFees($uncovered, $quantityLeft);
+                    }
+                } elseif (null === $trade->effect && !$askedAboutCover && [] !== self::openLots($shortLots)) {
+                    // Kept as a purchase, but asked about - once per queue, as
+                    // the answer may settle the buys after it too.
+                    $violations[] = self::violation(FifoViolationKind::StockShortUndeclaredBuy, $trade, $trade->quantity);
+                    $askedAboutCover = true;
                 }
 
                 if ($lot->remainingQuantity->isPositive()) {
@@ -486,14 +505,36 @@ final class FifoMatcher
                 default => false,
             };
             if ($wentShort) {
-                $short = $short->plus($sale->quantityLeft);
-                $violations[] = self::violation(FifoViolationKind::StockShortSale, $trade, $sale->quantityLeft);
+                $shortLots[] = OpenLot::remainderOf($trade, $sale->quantityLeft, $sale->amountLeft, $sale->commissionLeft, $sale->autoFxLeft);
             } else {
                 $unmatched[] = new UnmatchedSell($trade->symbol, $trade->date, $sale->quantityLeft, $trade->id());
             }
         }
 
-        return new FifoResult($matches, $unmatched, $violations, self::openPositions($openLots, PositionDirection::Long));
+        return new FifoResult($matches, $unmatched, $violations, [
+            ...self::openPositions($openLots, PositionDirection::Long),
+            ...self::openPositions($shortLots, PositionDirection::Short),
+        ]);
+    }
+
+    /**
+     * Shares sold short at the very instant of the buy at `$position`, by trades
+     * listed after it. Deliveries of one expiry share a timestamp and go in
+     * before out ({@see \App\Import\Importer\IbkrActivityStatementImporter}), so
+     * the short sale such a buy covers has not been seen yet.
+     *
+     * @param list<Trade> $trades sorted by time
+     */
+    private static function soldShortAtOnce(array $trades, int $position): Decimal
+    {
+        $sold = Decimal::zero();
+        for ($next = $position + 1; isset($trades[$next]) && $trades[$next]->date == $trades[$position]->date; ++$next) {
+            if ($trades[$next]->isSell() && in_array($trades[$next]->effect, [PositionEffect::Open, PositionEffect::CloseThenOpen], true)) {
+                $sold = $sold->plus($trades[$next]->quantity->abs());
+            }
+        }
+
+        return $sold;
     }
 
     /**
