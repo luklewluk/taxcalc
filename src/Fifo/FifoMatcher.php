@@ -252,7 +252,7 @@ final class FifoMatcher
     {
         $qtyLeft = $closer->quantity->abs();
         $qtyTotal = $qtyLeft;
-        $amountLeft = $closer->grossAmount->abs();
+        $amountLeft = $closer->settledCash();
         $commissionLeft = $closer->commission?->abs();
         $autoFxLeft = $closer->autoFx?->abs();
         $matches = [];
@@ -271,7 +271,7 @@ final class FifoMatcher
             $lotAmount = $lot->take($matchedQty);
             [$lotCommission, $lotAutoFx] = $lot->takeFees($matchedQty, $lotQtyBefore);
 
-            $closerAmount = $this->slice($amountLeft, $matchedQty, $qtyLeft, $qtyTotal, $closer->grossAmount->abs());
+            $closerAmount = $this->slice($amountLeft, $matchedQty, $qtyLeft, $qtyTotal, $closer->settledCash());
             $closerCommission = $this->sliceOptional($closer->commission, $commissionLeft, $matchedQty, $qtyLeft, $qtyTotal);
             $closerAutoFx = $this->sliceOptional($closer->autoFx, $autoFxLeft, $matchedQty, $qtyLeft, $qtyTotal);
 
@@ -541,7 +541,7 @@ final class FifoMatcher
             $quantity,
             $sale->quantityLeft,
             $sale->quantityTotal,
-            $trade->grossAmount->abs(),
+            $trade->settledCash(),
         );
         $sellCommission = $this->sliceOptional(
             $trade->commission,
@@ -557,6 +557,8 @@ final class FifoMatcher
             $sale->quantityLeft,
             $sale->quantityTotal,
         );
+
+        $sellProceeds = self::netOfSlice($sale, $sellProceeds, $sellCommission, $sellAutoFx);
 
         $sale->quantityLeft = $sale->quantityLeft->minus($quantity);
         $sale->amountLeft = $sale->amountLeft->minus($sellProceeds);
@@ -627,6 +629,46 @@ final class FifoMatcher
             return $remaining;
         }
 
-        return $total->abs()->proratedBy($matchedQty, $totalQty);
+        // Rounded half-up from the whole fee, the slices can overshoot it; the
+        // same cap as on a buy lot, see OpenLot::takeOptional().
+        $slice = $total->abs()->proratedBy($matchedQty, $totalQty);
+
+        return $slice->compareTo($remaining) > 0 ? $remaining : $slice;
+    }
+
+    /**
+     * The net of one slice of a sale whose fee used its proceeds up; any other
+     * sale keeps the slice it has.
+     *
+     * The net and the fee round on their own, so together they could say that
+     * some shares brought less than nothing, or more than the rest of the sale.
+     * What the slice brought - its net with the fee back - is kept between zero
+     * and what is left; the last slice still takes the exact remainder.
+     */
+    private static function netOfSlice(SaleProgress $sale, Amount $net, ?Amount $commission, ?Amount $autoFx): Amount
+    {
+        $trade = $sale->trade;
+        $cash = $trade->settledCash();
+        if ($cash->isPositive() || !self::brought($cash, $trade->commission?->abs(), $trade->autoFx?->abs())->isPositive()) {
+            // Either nothing to correct, or a sign no fee explains: that is
+            // refused when the match becomes a position, never repaired here.
+            return $net;
+        }
+
+        $gross = self::brought($net, $commission, $autoFx);
+        $left = self::brought($sale->amountLeft, $sale->commissionLeft, $sale->autoFxLeft);
+        $kept = match (true) {
+            $gross->isNegative() => Amount::zero($net->currency()),
+            $gross->compareTo($left) > 0 => $left,
+            default => $gross,
+        };
+
+        return $net->plus($kept->minus($gross));
+    }
+
+    /** What a sale brought before its fees. */
+    private static function brought(Amount $net, ?Amount $commission, ?Amount $autoFx): Amount
+    {
+        return Amount::sum($net->currency(), $net, ...array_values(array_filter([$commission, $autoFx])));
     }
 }

@@ -286,6 +286,10 @@ broker już potrącił z wpływu, dlatego kalkulator dolicza je z powrotem do pr
 uzyskania przychodu (art. 22, art. 23 ust. 1 pkt 38) po kursie z dnia sprzedaży. Dochód
 i podatek się nie zmieniają — zmienia się tylko rozbicie na pola przychodu i kosztów.
 
+Prowizja może być większa niż wpływ, np. przy opcji sprzedanej za 1,00 USD z prowizją 1,05 USD.
+Kwota rozliczona jest wtedy ujemna (-0,05 USD), ale przychodem nadal jest 1,00 USD, a kosztem
+zbycia 1,05 USD.
+
 Gdy plik nie podaje opłaty sprzedaży osobno (puste pole opłaty w DEGIRO, zlecenie sklejone
 z transz o niespójnych opłatach), przychód zostaje kwotą rozliczoną, a przypis w zakładce FIFO
 to mówi. Opłata nigdy nie jest wyliczana jako różnica `kwota − liczba × kurs`. Osobnych

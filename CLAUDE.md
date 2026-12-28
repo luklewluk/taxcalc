@@ -351,9 +351,16 @@ Ten modules under `src/`, ordered from the inside out:
   move to the buy leg. Each amount uses the NBP rate before *its own* day: koszt the buy date,
   the disposal fee the sell date, przychód `revenueDate()` (art. 11a). `TaxReportBuilder`
   pre-flights `conversionDates()`.
-- **Only an option's closing leg may be zero, and then without a fee.** Expiry (`Ep`) and
-  assignment/exercise with physical delivery close at nothing. A stock leg is never zero and a
-  stock is never short - an excess stock sell stays an `UnmatchedSell`.
+- **Only an option's closing leg may be nothing, and then without a fee.** Expiry (`Ep`) and
+  assignment/exercise with physical delivery close at nothing (`ClosedPosition::closedAtNothing()`
+  - ask that, never `isZero()`: a sale that nets zero after its fee is an ordinary trade, with a
+  settlement day). A stock is never short - an excess stock sell stays an `UnmatchedSell`.
+- **A sale's settled cash may be zero or below, when its fee explains it.** The minimum commission
+  can exceed what a cheap option brings (1.00 - 1.05). `Trade::$grossAmount` then keeps its sign -
+  read it through `settledCash()`, never `abs()`, which would raise the przychód by twice the
+  shortfall. What has to be positive is the cash with the fees back: checked per row by the
+  importers and `RowFormMapper`, and per slice (zero allowed, rounding) by `ClosedPosition`.
+  `FifoMatcher::netOfSlice()` keeps each slice of such a sale between zero and what is left.
 - **An option trade declares whether it opens or closes.** IBKR's `O`/`C` codes become
   `Trade::$effect` (`C;O` = close then open with the rest); the form requires it for `OPT`.
   Inferring it from row order would let a buy-to-close whose writing sale was not uploaded
@@ -387,7 +394,8 @@ Ten modules under `src/`, ordered from the inside out:
   source reported no sell fee (a blank DEGIRO fee cell, an IBKR commission rebate, an
   aggregated order whose fills disagree) keeps a przychód equal to the settled cash, and the FIFO tab's explanations say so
   rather than pretending the split was made. Never derive the fee from `Total − quantity × price`.
-- **A prorated fee slice is never negative.** `OpenLot::takeOptional()` rounds each non-final
+- **A prorated fee slice is never negative.** `OpenLot::takeOptional()` and
+  `FifoMatcher::sliceOptional()` (the fee of one sale over many lots) round each non-final
   slice half-up from the whole and lets the last one take the remainder, so the slices can
   overshoot: 0.02 over four one-share sells leaves -0.01. Non-final slices are therefore capped
   at the remaining balance. Now that the fee is a tax figure, a negative slice would declare a

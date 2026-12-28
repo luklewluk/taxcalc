@@ -148,8 +148,8 @@ final readonly class WorkbenchCalculator
         };
 
         return $position->withSettlement(
-            $leg($position->buyDate, $match->buyInstrument, $position->buyAmount->isZero()),
-            $leg($position->sellDate, $match->sellInstrument, $position->sellAmount->isZero()),
+            $leg($position->buyDate, $match->buyInstrument, $position->isShort() && $position->closedAtNothing()),
+            $leg($position->sellDate, $match->sellInstrument, !$position->isShort() && $position->closedAtNothing()),
         );
     }
 

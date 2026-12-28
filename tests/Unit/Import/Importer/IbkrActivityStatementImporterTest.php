@@ -542,6 +542,33 @@ final class IbkrActivityStatementImporterTest extends TestCase
         self::assertNotSame([], $result->errors());
     }
 
+    public function testASaleWhoseFeeExceedsItsProceedsKeepsTheSignOfTheSettledCash(): void
+    {
+        $result = $this->import(self::statement([
+            self::trade('AAA', '2025-03-03, 10:00:00', '1', '5', '-5', '-1'),
+            self::trade('AAA', '2025-05-05, 10:00:00', '-1', '0.5', '0.5', '-1', 'C'),
+        ]));
+
+        self::assertSame([], $result->errors());
+        self::assertSame('-0.50', (string) $result->positions[0]->sellAmount->value());
+        self::assertSame('1.00', (string) $result->positions[0]->sellCommission?->value());
+    }
+
+    /** What no fee explains contradicts the data and still stops the import. */
+    public function testCashOnTheWrongSideIsStillFatal(): void
+    {
+        $negativeSale = $this->import(self::statement([
+            self::trade('AAA', '2025-03-03, 10:00:00', '1', '5', '-5', '-1'),
+            self::trade('AAA', '2025-05-05, 10:00:00', '-1', '0.5', '-0.5', '-1', 'C'),
+        ]));
+        self::assertStringContainsString('znak sprzeczny', self::joined($negativeSale->errors()));
+
+        $rebateAbovePrice = $this->import(self::statement([
+            self::trade('AAA', '2025-03-03, 10:00:00', '1', '0.5', '-0.5', '1'),
+        ]));
+        self::assertStringContainsString('zmienia znak', self::joined($rebateAbovePrice->errors()));
+    }
+
     public function testAnAssignedPutDeliversTheSharesAtTheStrikeAndSaysSo(): void
     {
         $result = $this->import(self::withOptions([

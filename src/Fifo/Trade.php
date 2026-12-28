@@ -11,8 +11,10 @@ use DateTimeImmutable;
 /**
  * A single raw broker transaction: positive quantity is a buy, negative a sell.
  *
- * `$grossAmount` is always the absolute total cash of the trade (including
- * commission when the source reports net cash), never a per-share price.
+ * `$grossAmount` is the total cash of the trade (including commission when the
+ * source reports net cash), never a per-share price. It carries no sign, with
+ * one exception: a sale whose fee took more than the sale brought, see
+ * {@see settledCash()}.
  */
 final readonly class Trade
 {
@@ -88,6 +90,16 @@ final readonly class Trade
     public function isSell(): bool
     {
         return $this->quantity->isNegative();
+    }
+
+    /**
+     * Cash of the trade in its usual direction: paid for a buy, received for a
+     * sale. Negative only for a sale whose fee exceeds its proceeds - dropping
+     * that sign would raise the przychód by twice the shortfall.
+     */
+    public function settledCash(): Amount
+    {
+        return $this->isBuy() ? $this->grossAmount->abs() : $this->grossAmount;
     }
 
     /**

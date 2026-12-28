@@ -100,7 +100,11 @@ Jako kwota używana jest kolumna **`Total`** („Razem”) wraz z jej walutą �
 która faktycznie wyszła z rachunku lub na niego weszła, więc zawiera opłatę transakcyjną
 (kolumny `Transaction and/or third party costs` nie doliczamy powtórnie).
 Dodatnia `Quantity` to zakup i wymaga ujemnego `Total`, ujemna — sprzedaży i dodatniego
-`Total`. Niezgodność znaku jest **błędem**, nie jest „naprawiana”.
+`Total`. Niezgodność znaku jest **błędem**, nie jest „naprawiana”. Jedyny wyjątek w obu
+formatach to drobna sprzedaż, której wpływ pochłonęła prowizja (np. opcja sprzedana za 1,00 USD
+przy prowizji 1,05 USD): kwota rozliczona wynosi wtedy zero lub mniej i zachowuje swój znak.
+W pliku DEGIRO taki wiersz jest przyjmowany tylko wtedy, gdy po dodaniu opłat wychodzi kwota
+dodatnia.
 
 Jeżeli eksport zawiera jawne kolumny prowizji i AutoFX, wartości są zachowywane osobno
 ze ścisłą kontrolą waluty. Puste pole oznacza brak danych, a jawne zero pozostaje zerem.

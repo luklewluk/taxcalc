@@ -25,7 +25,7 @@ final class OpenLot
     public function __construct(public readonly Trade $trade)
     {
         $this->remainingQuantity = $trade->quantity->abs();
-        $this->remainingAmount = $trade->grossAmount->abs();
+        $this->remainingAmount = $trade->settledCash();
         $this->remainingCommission = $trade->commission?->abs();
         $this->remainingAutoFx = $trade->autoFx?->abs();
     }
@@ -62,7 +62,7 @@ final class OpenLot
             return $cost;
         }
 
-        $cost = $this->trade->grossAmount->abs()->proratedBy($quantity, $this->trade->quantity->abs());
+        $cost = $this->trade->settledCash()->proratedBy($quantity, $this->trade->quantity->abs());
 
         $this->remainingQuantity = $this->remainingQuantity->minus($quantity);
         $this->remainingAmount = $this->remainingAmount->minus($cost);

@@ -29,7 +29,7 @@
                     <td>{{ item.position.buyUnitPrice is null ? '—' : (item.position.buyUnitPrice|money_with_currency) }}</td>
                     {# Settled cash from the file, not item.cost.original - the two
                        are the same on this leg, but the sell leg's are not. #}
-                    <td>{{ item.position.buyAmount|money_with_currency }}{% if item.position.isOption and item.position.buyAmount.isZero %}<span class="cell-note">wygaśnięcie / przydział</span>{% endif %}</td>
+                    <td>{{ item.position.buyAmount|money_with_currency }}{% if item.position.isShort and item.position.closedAtNothing %}<span class="cell-note">wygaśnięcie / przydział</span>{% endif %}</td>
                     <td>{{ item.position.buyCommission is null ? '—' : (item.position.buyCommission|money) }}</td>
                     <td>{{ item.position.buyAutoFx is null ? '—' : (item.position.buyAutoFx|money) }}</td>
                     <td>{{ item.cost.rate }}<span class="cell-note">{{ item.cost.rateDate ? item.cost.rateDate|date('Y-m-d') : 'PLN' }}</span></td>
@@ -38,7 +38,7 @@
                     {# Deliberately the record, not item.revenue.original: revenue is
                        the grossed-up amount, and printing it under a header that
                        names the broker's own column would read as a double count. #}
-                    <td>{{ item.position.sellAmount|money_with_currency }}{% if item.position.isOption and item.position.sellAmount.isZero %}<span class="cell-note">wygaśnięcie / przydział</span>{% endif %}</td>
+                    <td>{{ item.position.sellAmount|money_with_currency }}{% if not item.position.isShort and item.position.closedAtNothing %}<span class="cell-note">wygaśnięcie / przydział</span>{% endif %}</td>
                     <td>{{ item.position.sellCommission is null ? '—' : (item.position.sellCommission|money) }}</td>
                     <td>{{ item.position.sellAutoFx is null ? '—' : (item.position.sellAutoFx|money) }}</td>
                     <td>{{ item.revenue.rate }}<span class="cell-note">{{ item.revenue.rateDate ? item.revenue.rateDate|date('Y-m-d') : 'PLN' }}</span>{% if item.position.isShort and item.disposalCost is not null %}<span class="cell-note">prowizja: {{ item.disposalCost.rate }} z {{ item.disposalCost.rateDate ? item.disposalCost.rateDate|date('Y-m-d') : 'PLN' }}</span>{% endif %}</td>

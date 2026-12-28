@@ -162,14 +162,19 @@ final readonly class RowFormMapper
                         ?? throw new InvalidRecordException('Dla opcji wskaż, czy transakcja otwiera, czy zamyka pozycję.');
                 }
 
-                $total = Amount::fromDecimal(
-                    NumberParser::parse($this->str($row, 'total'), decimalComma: true)->abs(),
-                    $currency,
-                );
+                $total = Amount::fromDecimal(NumberParser::parse($this->str($row, 'total'), decimalComma: true), $currency);
                 $commission = $this->optionalAmount($row, 'commission', $currency);
                 $autoFx = $this->optionalAmount($row, 'autofx', $currency);
 
-                if (!$total->isPositive()) {
+                // A sale may settle at zero or below when its fee used the
+                // proceeds up; the sign then means something and is kept.
+                $feeUsedUpTheSale = 'SELL' === $side && !$total->isPositive()
+                    && Amount::sum($currency, $total, ...array_values(array_filter([$commission, $autoFx])))->isPositive();
+                if (!$feeUsedUpTheSale) {
+                    $total = $total->abs();
+                }
+
+                if (!$feeUsedUpTheSale && !$total->isPositive()) {
                     // An option expires or is assigned at nothing - the only
                     // trade that may move no cash, and then it costs no fee.
                     if (InstrumentKind::Option !== $kind) {

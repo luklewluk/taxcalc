@@ -29,7 +29,7 @@ final class SaleProgress
     {
         $this->quantityLeft = $trade->quantity->abs();
         $this->quantityTotal = $this->quantityLeft;
-        $this->amountLeft = $trade->grossAmount->abs();
+        $this->amountLeft = $trade->settledCash();
         $this->commissionLeft = $trade->commission?->abs();
         $this->autoFxLeft = $trade->autoFx?->abs();
     }

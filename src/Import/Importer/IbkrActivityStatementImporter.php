@@ -329,7 +329,7 @@ final class IbkrActivityStatementImporter implements TradeSourceImporterInterfac
                     $symbol,
                     $date,
                     $quantity,
-                    Amount::fromDecimal(self::atLeastCents($cash->abs()), $currency),
+                    Amount::fromDecimal(self::atLeastCents($quantity->isPositive() ? $cash->abs() : $cash), $currency),
                     // Shares delivered by an assignment or exercise are marked in
                     // the ID, the one field this importer owns, so matchTrades()
                     // can tell them from executions when timestamps tie.
@@ -1074,7 +1074,9 @@ final class IbkrActivityStatementImporter implements TradeSourceImporterInterfac
             ));
         }
 
-        if ($cash->isZero() || $buy !== $cash->isNegative()) {
+        // A sale may settle at zero or below: the minimum commission can exceed
+        // what a cheap option brings. A buy that brings cash in is an error.
+        if ($buy && !$cash->isNegative()) {
             throw new InvalidRecordException(sprintf(
                 'Po doliczeniu prowizji kwota transakcji %s zmienia znak (%s). Zweryfikuj ten wiersz.',
                 $symbol,
