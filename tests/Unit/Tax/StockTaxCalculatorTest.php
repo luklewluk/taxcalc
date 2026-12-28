@@ -10,6 +10,7 @@ use App\Tax\StockTaxCalculator;
 use App\Tests\Support\FixedExchange;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(StockTaxCalculator::class)]
@@ -147,16 +148,33 @@ final class StockTaxCalculatorTest extends TestCase
         self::assertSame('10', (string) $result->taxRoundedToZloty->value());
     }
 
-    public function testDeclaredFiguresAreRoundedOnceFromTheExactTax(): void
+    /**
+     * The form rounds the basis (field 31) to full zloty first, takes 19% of
+     * that (33, with grosze) and rounds the tax due (35) from it.
+     */
+    #[DataProvider('taxBases')]
+    public function testTheTaxIsTakenOfTheBasisInFullZloty(string $sold, string $income, string $basis, string $tax, string $due): void
     {
-        // income 2.63 PLN -> 19% = 0.4997. In grosze that shows as 0.50, but the
-        // full-zloty figure must come from 0.4997 (-> 0), not from 0.50 (-> 1).
         $result = $this->calculator->calculate([
-            self::position('X', 'US', 'PLN', '2024-01-02', '1.00', '2024-06-02', '3.63'),
+            self::position('X', 'US', 'PLN', '2024-01-02', '1000.00', '2024-06-02', $sold),
         ]);
 
-        self::assertSame('0.50', (string) $result->tax->value());
-        self::assertSame('0', (string) $result->taxRoundedToZloty->value());
+        self::assertSame($income, (string) $result->income->value());
+        self::assertSame($basis, (string) $result->taxBasis->value());
+        self::assertSame($tax, (string) $result->tax->value());
+        self::assertSame($due, (string) $result->taxRoundedToZloty->value());
+    }
+
+    /** @return iterable<string, array{string, string, string, string, string}> */
+    public static function taxBases(): iterable
+    {
+        yield 'basis rounds up, tax 1 zl higher' => ['2002.60', '1002.60', '1003', '190.57', '191'];
+        yield 'basis rounds down, tax 1 zl lower' => ['1997.40', '997.40', '997', '189.43', '189'];
+        yield 'basis rounds down across the half' => ['2013.16', '1013.16', '1013', '192.47', '192'];
+        yield 'half a zloty rounds up' => ['1100.50', '100.50', '101', '19.19', '19'];
+        yield 'under half a zloty is no basis' => ['1000.49', '0.49', '0', '0.00', '0'];
+        yield 'small income' => ['1002.63', '2.63', '3', '0.57', '1'];
+        yield 'a loss has no basis' => ['950.00', '-50.00', '0', '0.00', '0'];
     }
 
     public function testSellCommissionIsGrossedIntoRevenueAndAddedToCost(): void

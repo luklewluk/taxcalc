@@ -45,6 +45,25 @@ final class CsvReportWriterTest extends TestCase
         self::assertStringContainsString('200.00', $csv);
     }
 
+    /**
+     * The basis is stated, because the 19% is taken of it and not of the income;
+     * the total with grosze says it is no figure of the form.
+     */
+    public function testSummaryStatesTheBasisAndBothTotals(): void
+    {
+        // Income 250.65 USD * 4 = 1002.60 PLN; dividend 132.20 USD * 4 * 19% = 100.472.
+        $csv = $this->write(
+            [self::position('AAPL', 'US', '2024-05-04', '100.00', '2024-12-16', '350.65')],
+            [self::dividend('AAPL', 'US', '2024-06-10', '132.20', '0.00')],
+        );
+
+        self::assertMatchesRegularExpression('/^"?Dochod"?,1002\.60$/m', $csv);
+        self::assertMatchesRegularExpression('/^"?Podstawa opodatkowania"?,1003$/m', $csv);
+        self::assertMatchesRegularExpression('/^"?Podatek 19%"?,190\.57$/m', $csv);
+        self::assertMatchesRegularExpression('/^"?Podatek lacznie przed zaokragleniem"?,291\.04$/m', $csv);
+        self::assertMatchesRegularExpression('/^"?Podatek lacznie w pelnych zlotych"?,291$/m', $csv);
+    }
+
     public function testIncludesTheNbpRateDateForEachLeg(): void
     {
         $csv = $this->write(

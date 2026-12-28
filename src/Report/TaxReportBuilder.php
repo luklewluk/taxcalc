@@ -188,7 +188,9 @@ final readonly class TaxReportBuilder
         }
 
         // The stock part is identical under both readings; only the dividend
-        // credit is disputed, so the two totals differ by that alone.
+        // credit is disputed, so the two totals differ by that alone. The total
+        // in full zloty adds up fields the form has already rounded (35 and 49),
+        // so it is never the rounded total with grosze.
         $conservative = $stock->tax->plus($dividendResult->conservative->taxDue);
         $nsa = $stock->tax->plus($dividendResult->nsa->taxDue);
 
@@ -197,9 +199,9 @@ final readonly class TaxReportBuilder
             $stock,
             $dividendResult,
             $conservative->toScale(2),
-            $conservative->toScale(0),
+            $stock->taxRoundedToZloty->plus($dividendResult->conservative->taxDueRoundedToZloty),
             $nsa->toScale(2),
-            $nsa->toScale(0),
+            $stock->taxRoundedToZloty->plus($dividendResult->nsa->taxDueRoundedToZloty),
             $excludedPositions,
             $excludedDividends,
             $excludedFees,

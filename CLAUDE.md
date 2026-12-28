@@ -240,9 +240,12 @@ Ten modules under `src/`, ordered from the inside out:
 - **A mis-click never destroys a result.** Pressing a bulk country button without choosing a
   country is a *review* diagnostic, not blocking: `$state['errors']` gates both `settle()` and
   `build()`, so blocking would take a computed PIT result off the screen.
-- **Round once, from the exact value.** Per-record 19% stays exact and is summed before
-  rounding; the grosze and full-zloty figures are both derived from the same exact amount,
-  never chained.
+- **Round where the form rounds.** Stocks and options: the year's income is rounded to full
+  zloty (`StockTaxResult::$taxBasis`, field 31), the 19% is taken of that (`$tax`, 33, with
+  grosze) and the tax due (35) is rounded from it (art. 63 § 1 Ordynacji podatkowej). Dividends:
+  per-record 19% stays exact, is summed and rounded once - the grosze and full-zloty figures
+  both come from the same exact amount, never chained. The total (51) is the sum of the rounded
+  35 and 49, never the rounded sum; the CSV's total with grosze is labelled as before rounding.
 - **Import limits fail closed.** Over the record or per-file row cap the whole import is
   rejected - a partial tax dataset is more dangerous than none.
 - **Domain is HTTP-agnostic.** `Money`, `Fifo`, `Model`, `Tax`, `Import`, `CurrencyRate`
@@ -477,8 +480,8 @@ The public flow is `upload → work with the result`. After the first import,
   - **Details cover every year.** Each trade shows the lots it closed or the trades that closed
     it, with NBP rates, the same przychód/koszt split as everywhere
     (`StockTaxCalculator::calculate([$position])`), the income, the tax year and an
-    informational exact 19% - labelled as such, because the return taxes a whole year rounded
-    once. They are built only on full renders, never in the AJAX JSON, and do not depend on
+    informational exact 19% - labelled as such, because the return taxes a whole year from
+    a basis in full zloty. They are built only on full renders, never in the AJAX JSON, and do not depend on
     the tax year. Positions the report already converted are reused; the rest go latest close
     first under a time budget (`app.ledger.rate_budget_seconds`, 10 s) with a per-currency
     breaker (`MAX_RATE_FAILURES_PER_CURRENCY`); what is left says so, with *Dociągnij brakujące

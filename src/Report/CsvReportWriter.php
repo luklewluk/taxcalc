@@ -96,6 +96,7 @@ final class CsvReportWriter
         $this->row($writer, ['Koszty zbycia', (string) $report->stock->disposalCost->value()]);
         $this->row($writer, ['Dochod', (string) $report->stock->income->value()]);
         $this->row($writer, ['Strata', (string) $report->stock->loss->value()]);
+        $this->row($writer, ['Podstawa opodatkowania', (string) $report->stock->taxBasis->value()]);
         $this->row($writer, ['Podatek 19%', (string) $report->stock->tax->value()]);
         $this->row($writer, []);
 
@@ -114,7 +115,7 @@ final class CsvReportWriter
         $this->row($writer, ['Pozycja', 'Kwota (PLN)']);
         $this->row($writer, ['Do odliczenia', (string) $scenario->creditableTax->value()]);
         $this->row($writer, ['Dywidendy - do zaplaty', (string) $scenario->taxDue->value()]);
-        $this->row($writer, ['Podatek lacznie', (string) $report->totalTaxFor($chosen)->value()]);
+        $this->row($writer, ['Podatek lacznie przed zaokragleniem', (string) $report->totalTaxFor($chosen)->value()]);
         $this->row($writer, ['Podatek lacznie w pelnych zlotych', (string) $report->totalTaxRoundedFor($chosen)->value()]);
         $this->row($writer, []);
     }

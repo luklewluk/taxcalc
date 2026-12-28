@@ -18,7 +18,7 @@
                     <div>
                         <dt>Pole {{ form_map.dividend_tax_due }} — do zapłaty</dt>
                         <dd>
-                            {{ dividends.scenarioFor(chosen).taxDue|money }} zł
+                            {{ dividends.scenarioFor(chosen).taxDueRoundedToZloty|money }} zł
                         </dd>
                     </div>
                     <div>

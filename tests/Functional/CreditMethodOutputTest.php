@@ -55,7 +55,7 @@ final class CreditMethodOutputTest extends WebTestCase
         $client = static::createClient();
         $crawler = $this->calculate($client);
 
-        self::assertSame('16,00 zł', self::fieldValue($crawler, '#panel-summary', 'do zapłaty'));
+        self::assertSame('16 zł', self::fieldValue($crawler, '#panel-summary', 'do zapłaty'));
         self::assertSame('60,00 zł', self::fieldValue($crawler, '#panel-dividends', 'Do odliczenia'));
 
         $shown = $crawler->filter('#panel-summary')->text().' '.$crawler->filter('#panel-dividends')->text();
@@ -67,7 +67,7 @@ final class CreditMethodOutputTest extends WebTestCase
         $client = static::createClient();
         $crawler = $this->calculate($client, 'nsa');
 
-        self::assertSame('0,00 zł', self::fieldValue($crawler, '#panel-summary', 'do zapłaty'));
+        self::assertSame('0 zł', self::fieldValue($crawler, '#panel-summary', 'do zapłaty'));
         self::assertSame('76,00 zł', self::fieldValue($crawler, '#panel-dividends', 'Do odliczenia'));
 
         $shown = $crawler->filter('#panel-summary')->text().' '.$crawler->filter('#panel-dividends')->text();
@@ -98,8 +98,8 @@ final class CreditMethodOutputTest extends WebTestCase
     /** @return iterable<string, array{?string, string, string}> */
     public static function creditFields(): iterable
     {
-        yield 'default reading' => [null, '60,00 zł', '16,00 zł'];
-        yield 'nsa' => ['nsa', '76,00 zł', '0,00 zł'];
+        yield 'default reading' => [null, '60,00 zł', '16 zł'];
+        yield 'nsa' => ['nsa', '76,00 zł', '0 zł'];
     }
 
     /**

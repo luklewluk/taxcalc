@@ -126,8 +126,9 @@ jest każdy eksport: [docs/formaty.md](docs/formaty.md).
   Wariant KIS to stanowisko organów podatkowych; wariant NSA wynika z wyroków II FSK 1171/22
   i II FSK 1302/22. Pola PIT, podsumowanie, wydruk i raport CSV liczą się według wybranego
   wariantu i pokazują tylko jego.
-- **Zaokrąglanie:** arytmetyka dziesiętna bez błędów zmiennoprzecinkowych; podatek jest
-  liczony dokładnie, sumowany i zaokrąglany raz.
+- **Zaokrąglanie:** arytmetyka dziesiętna bez błędów zmiennoprzecinkowych; podatek od
+  dywidend jest liczony dokładnie, sumowany i zaokrąglany raz, a podatek od akcji i opcji liczony
+  od podstawy w pełnych złotych, tak jak w PIT-38.
 
 Wzory, źródła, tabela stawek umownych i numery pól formularzy: [docs/metodyka.md](docs/metodyka.md).
 

@@ -21,6 +21,9 @@ final readonly class StockTaxResult
         public Amount $totalCost,
         public Amount $income,
         public Amount $loss,
+        /** The income in full zloty, which the 19% is taken of; zero for a loss. */
+        public Amount $taxBasis,
+        /** 19% of the basis, with grosze. */
         public Amount $tax,
         public Amount $taxRoundedToZloty,
         public array $pitZgCountries,

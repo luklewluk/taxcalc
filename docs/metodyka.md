@@ -302,16 +302,22 @@ zmiennoprzecinkowych**, więc grosze się nie gubią. Zasady:
 
 1. **Przeliczenie na złote** zaokrąglamy do groszy przy każdej transakcji — kurs NBP dotyczy
    konkretnej wypłaty czy transakcji, więc to naturalna granica zaokrąglenia.
-2. **Podatek 19% liczymy dokładnie** dla każdej pozycji i dywidendy i **sumujemy przed
+2. **Podatek od dywidend liczymy dokładnie** dla każdej wypłaty i **sumujemy przed
    zaokrągleniem**. PIT-38 deklaruje kwoty zbiorcze, a nie sumę zaokrąglonych kwot
    cząstkowych. Gdybyśmy zaokrąglali każdą wypłatę osobno, sto dywidend po 0,03 PLN dałoby
    1,00 PLN podatku zamiast prawidłowych 0,57 PLN.
-3. **Zaokrąglamy raz, od wartości dokładnej.** Kwota w groszach i kwota w pełnych złotych
-   powstają obie z tej samej dokładnej liczby — nie zaokrąglamy najpierw do groszy,
-   a potem do złotych. Skutek uboczny: przy dokładnym podatku 0,4997 PLN zobaczysz
-   „0,50 PLN” obok „0 PLN” w pełnych złotych. To celowe; podwójne zaokrąglenie potrafi
-   przesunąć deklarowaną kwotę o cały złoty.
-4. **Podział kosztu częściowo sprzedanego lota liczymy ułamkiem, nie liczbą dziesiętną.**
+   Kwota w groszach i kwota w pełnych złotych powstają obie z tej samej dokładnej sumy — nie
+   zaokrąglamy najpierw do groszy, a potem do złotych.
+3. **Podatek od akcji i opcji liczymy od podstawy w pełnych złotych**, tak jak formularz
+   (art. 63 § 1 Ordynacji podatkowej): dochód z całego roku zaokrąglamy do pełnych złotych
+   (pole 31), od tej kwoty liczymy 19% (pole 33, z groszami), a wynik zaokrąglamy do pełnych
+   złotych (pole 35). Dochód 1002,60 PLN daje podstawę 1003 PLN, podatek 190,57 PLN i 191 PLN
+   podatku należnego.
+4. **Podatek łącznie to suma pól już zaokrąglonych.** Pole 51 dodaje podatek od akcji (35)
+   i od dywidend (49), oba w pełnych złotych: 190,38 i 100,47 PLN dają 190 + 100 = 290 PLN,
+   a nie 291 PLN z zaokrąglenia sumy 290,85 PLN. Raport CSV podaje obie kwoty, tę z groszami
+   jako „przed zaokrągleniem”.
+5. **Podział kosztu częściowo sprzedanego lota liczymy ułamkiem, nie liczbą dziesiętną.**
    Udział „ile z tego lota” to `sprzedana ilość / ilość w locie` — na przykład 1/3, które
    nie ma skończonego rozwinięcia dziesiętnego. Kalkulator trzyma ten ułamek dokładnie
    (`Brick\Math\BigRational`) i zaokrągla **raz**, do liczby miejsc, jaką ma sama kwota.
@@ -321,7 +327,7 @@ zmiennoprzecinkowych**, więc grosze się nie gubią. Zasady:
 
 > **Założenie do zweryfikowania.** Broszura PIT-38 mówi o zaokrąglaniu kwot **wykazywanych
 > w zeznaniu** do pełnych złotych, ale nie rozstrzyga wprost, czy 19% liczy się od sumy,
-> czy od każdej wypłaty osobno. Przyjęliśmy podejście zbiorcze (pkt 2 i 3), bo formularz
+> czy od każdej wypłaty osobno. Przy dywidendach przyjęliśmy podejście zbiorcze (pkt 2), bo formularz
 > deklaruje agregaty. Przy dużej liczbie mikropłatności różnica bywa realna — jeśli Twój
 > doradca uzna inaczej, wartości cząstkowe w raporcie CSV pozwalają przeliczyć obie wersje.
 

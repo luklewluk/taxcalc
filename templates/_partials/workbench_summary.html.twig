@@ -33,9 +33,9 @@
                 <div><dt>Pole {{ form_map.total_cost }} — Koszty razem</dt><dd>{{ stock.totalCost|money }} zł</dd></div>
                 <div><dt>Pole {{ form_map.stock_income }} — Dochód</dt><dd>{{ stock.isLoss ? '0,00' : (stock.income|money) }} zł</dd></div>
                 <div><dt>Pole {{ form_map.stock_loss }} — Strata</dt><dd>{{ stock.loss|money }} zł</dd></div>
-                <div><dt>Pole {{ form_map.tax_basis }} — podstawa</dt><dd>{{ stock.isLoss ? '0,00' : (stock.income|money) }} zł</dd></div>
+                <div><dt>Pole {{ form_map.tax_basis }} — podstawa</dt><dd>{{ stock.taxBasis|money }} zł</dd></div>
                 <div><dt>Pole {{ form_map.tax_rate }} — stawka</dt><dd>19%</dd></div>
-                <div><dt>Pole {{ form_map.stock_tax }} — podatek</dt><dd>{{ stock.taxRoundedToZloty|money }} zł</dd></div>
+                <div><dt>Pole {{ form_map.stock_tax }} — podatek</dt><dd>{{ stock.tax|money }} zł</dd></div>
                 <div><dt>Pole {{ form_map.foreign_stock_tax }} — podatek zapłacony za granicą</dt><dd>brak danych</dd></div>
                 <div><dt>Pole {{ form_map.stock_tax_due }} — podatek należny (wkład)</dt><dd>{{ stock.taxRoundedToZloty|money }} zł</dd></div>
             </dl>
@@ -71,7 +71,7 @@
                 <div>
                     <dt>Pole {{ form_map.dividend_tax_due }} — do zapłaty</dt>
                     <dd>
-                        {{ dividends.scenarioFor(chosen).taxDue|money }} zł
+                        {{ dividends.scenarioFor(chosen).taxDueRoundedToZloty|money }} zł
                     </dd>
                 </div>
                 <div>
