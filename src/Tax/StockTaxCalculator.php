@@ -31,6 +31,10 @@ use App\Tax\Result\CalculatedAccountFee;
  * which for a written option is the closing buy, not the day the premium was
  * received; each cost keeps the rate of the day it was paid (art. 11a ust. 2),
  * so the commission on writing an option uses the writing day's rate.
+ *
+ * A short sale of shares settles on its cover too (art. 24 ust. 13). The rate of
+ * its przychód is a setting, {@see \App\Model\ShortSaleRate}, which arrives with
+ * the position; its fee keeps the rate of the sale either way.
  */
 final readonly class StockTaxCalculator
 {
@@ -111,10 +115,11 @@ final readonly class StockTaxCalculator
         $profit = $income->isNegative() ? Amount::zero('PLN') : $income;
         $loss = $income->isNegative() ? $income->negated() : Amount::zero('PLN');
 
-        // Kept exact so both declared figures below are rounded once, from the
-        // same value. Rounding to grosze first and then to zloty would round
-        // twice and can shift the declared amount by a whole zloty.
-        $exactTax = $profit->percentage($this->taxRates->polishRatePercent());
+        // The form taxes the basis in full zloty (art. 63 par. 1 of the Tax
+        // Ordinance), not the income in grosze. 19% of a whole number of zloty
+        // has at most two decimals, so nothing is rounded twice.
+        $taxBasis = $profit->toScale(0);
+        $tax = $taxBasis->percentage($this->taxRates->polishRatePercent());
 
         $countries = $this->byCountry($calculated);
 
@@ -125,9 +130,10 @@ final readonly class StockTaxCalculator
             $totalCost->toScale(self::PLN_SCALE),
             $income->toScale(self::PLN_SCALE),
             $loss->toScale(self::PLN_SCALE),
-            $exactTax->toScale(self::PLN_SCALE),
-            // PIT amounts are declared in full zloty.
-            $exactTax->toScale(0),
+            $taxBasis,
+            $tax->toScale(self::PLN_SCALE),
+            // The tax due is declared in full zloty.
+            $tax->toScale(0),
             array_values(array_filter(
                 $countries,
                 static fn (CountryStockIncome $country): bool => $country->income->isPositive(),

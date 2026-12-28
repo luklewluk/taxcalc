@@ -11,6 +11,7 @@ use App\Tax\TaxRates;
 use App\Tests\Support\FixedExchange;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(DividendTaxCalculator::class)]
@@ -95,6 +96,38 @@ final class DividendTaxCalculatorTest extends TestCase
         self::assertSame('0.00', (string) $calculated->conservative->creditableTax->toScale(2)->value());
         self::assertSame('76.00', (string) $calculated->conservative->taxDue->toScale(2)->value());
         self::assertCount(1, $result->warnings());
+    }
+
+    /** 100 USD * 4.0 = 400 PLN gross, 76 PLN of Polish tax. */
+    #[DataProvider('treatyCaps')]
+    public function testTheConservativeCreditStopsAtTheTreatyRate(string $country, string $withheld, string $credit, string $due): void
+    {
+        $result = $this->calculator->calculate([self::dividend($country, 'USD', '2024-06-10', '100.00', $withheld)]);
+
+        $calculated = $result->dividends[0];
+        self::assertSame($credit, (string) $calculated->conservative->creditableTax->toScale(2)->value());
+        self::assertSame($due, (string) $calculated->conservative->taxDue->toScale(2)->value());
+        self::assertNull($calculated->warning);
+    }
+
+    /** @return iterable<string, array{string, string, string, string}> */
+    public static function treatyCaps(): iterable
+    {
+        yield 'Ireland, 15%' => ['IE', '25.00', '60.00', '16.00'];
+        yield 'United Kingdom, 10%' => ['GB', '20.00', '40.00', '36.00'];
+        yield 'Belgium, 10%' => ['BE', '30.00', '40.00', '36.00'];
+    }
+
+    public function testHongKongHasNoTreatySoTheConservativeCreditIsZeroWithAWarning(): void
+    {
+        $result = $this->calculator->calculate([self::dividend('HK', 'USD', '2024-06-10', '100.00', '10.00')]);
+
+        $calculated = $result->dividends[0];
+        self::assertSame('0.00', (string) $calculated->conservative->creditableTax->toScale(2)->value());
+        self::assertSame('76.00', (string) $calculated->conservative->taxDue->toScale(2)->value());
+        self::assertSame('40.00', (string) $calculated->nsa->creditableTax->toScale(2)->value());
+        self::assertNotNull($calculated->warning);
+        self::assertStringContainsString('HK', $calculated->warning);
     }
 
     public function testPlnDividendNeedsNoRate(): void

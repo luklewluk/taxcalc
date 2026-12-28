@@ -12,10 +12,12 @@ final readonly class Diagnostic
 {
     /**
      * Findings about what FIFO made of a row, not about what the row says:
-     * the fix is an earlier statement, so the link opens the row's details
-     * rather than its editor.
+     * the answer is not in its fields - an earlier statement is missing, or the
+     * law is unclear - so the link opens the row's details rather than its editor.
      */
-    private const array DETAIL_CODES = ['fifo.unmatched_sell', 'fifo.option_unmatched_close'];
+    private const array DETAIL_CODES = [
+        'fifo.unmatched_sell', 'fifo.option_unmatched_close', 'fifo.stock_short_cover', ShortSaleReview::OUTSIDE_EU,
+    ];
 
     public function __construct(
         public string $code,

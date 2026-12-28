@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tax\Result;
 
+use App\Model\ShortSaleRate;
 use App\Money\Amount;
 
 final readonly class StockTaxResult
@@ -21,6 +22,9 @@ final readonly class StockTaxResult
         public Amount $totalCost,
         public Amount $income,
         public Amount $loss,
+        /** The income in full zloty, which the 19% is taken of; zero for a loss. */
+        public Amount $taxBasis,
+        /** 19% of the basis, with grosze. */
         public Amount $tax,
         public Amount $taxRoundedToZloty,
         public array $pitZgCountries,
@@ -61,6 +65,34 @@ final readonly class StockTaxResult
     {
         foreach ($this->positions as $calculated) {
             if ($calculated->position->isOption() && $calculated->position->isShort()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether any position is a short sale of shares. */
+    public function hasShortSales(): bool
+    {
+        foreach ($this->positions as $calculated) {
+            if ($calculated->position->isShortSale()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the proceeds of a short sale take the cover's rate while the fee
+     * of the sale keeps the sale's: like a written option, the split then
+     * changes the income.
+     */
+    public function hasShortSalesAtCoverRate(): bool
+    {
+        foreach ($this->positions as $calculated) {
+            if ($calculated->position->isShortSale() && ShortSaleRate::Cover === $calculated->position->shortSaleRate) {
                 return true;
             }
         }

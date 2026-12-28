@@ -8,7 +8,8 @@ use App\Money\Amount;
 use App\Money\Decimal;
 
 /**
- * Mutable bookkeeping for a buy lot while it is being consumed by sells.
+ * Mutable bookkeeping for an opening trade - a buy, or the sale of a short
+ * position - while it is being consumed by the trades that close it.
  *
  * @internal used only by {@see FifoMatcher}
  */
@@ -25,14 +26,14 @@ final class OpenLot
     public function __construct(public readonly Trade $trade)
     {
         $this->remainingQuantity = $trade->quantity->abs();
-        $this->remainingAmount = $trade->grossAmount->abs();
+        $this->remainingAmount = $trade->settledCash();
         $this->remainingCommission = $trade->commission?->abs();
         $this->remainingAutoFx = $trade->autoFx?->abs();
     }
 
     /**
      * A lot opened by what is left of a trade after it closed the opposite
-     * position (an option order coded `C;O`). Slices are still prorated from
+     * position (an order coded `C;O`). Slices are still prorated from
      * the whole trade, and the final one still takes the exact remainder.
      */
     public static function remainderOf(Trade $trade, Decimal $quantity, Amount $amount, ?Amount $commission, ?Amount $autoFx): self
@@ -62,7 +63,7 @@ final class OpenLot
             return $cost;
         }
 
-        $cost = $this->trade->grossAmount->abs()->proratedBy($quantity, $this->trade->quantity->abs());
+        $cost = $this->trade->settledCash()->proratedBy($quantity, $this->trade->quantity->abs());
 
         $this->remainingQuantity = $this->remainingQuantity->minus($quantity);
         $this->remainingAmount = $this->remainingAmount->minus($cost);

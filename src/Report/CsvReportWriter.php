@@ -37,6 +37,11 @@ final class CsvReportWriter
         .'0112-KDIL2-1.4011.929.2025.1.TR. Interpretacja chroni tylko wnioskodawce; zachowaj potwierdzenie '
         .'wyboru partii od brokera.';
 
+    public const string SHORT_SALE_NOTE =
+        'Czesc pozycji to krotka sprzedaz: dochod ustalono na dzien odkupu (art. 24 ust. 13 i 14 ustawy o PIT). '
+        .'Do kosztow nie wliczono oplat za pozyczenie akcji ani wyplaconych rownowartosci dywidend, bo nie ma ich '
+        .'w wierszach transakcji - uwzglednij je samodzielnie.';
+
     public const string DISCLAIMER =
         'Wyliczenie ma charakter pomocniczy i nie stanowi porady podatkowej. '
         .'Zweryfikuj wartości z aktualnymi przepisami i formularzami przed złożeniem zeznania.';
@@ -86,6 +91,12 @@ final class CsvReportWriter
         $this->row($writer, ['Rok podatkowy', (string) $report->taxYear]);
         // Stated once, like the credit reading: it moves rates and tax years.
         $this->row($writer, ['Cykl rozliczenia', $cycle->label()]);
+        foreach ($report->stock->positions as $position) {
+            if ($position->position->isShortSale()) {
+                $this->row($writer, ['Kurs przychodu z krotkiej sprzedazy', $position->position->shortSaleRate->label()]);
+                break;
+            }
+        }
         $this->row($writer, ['Zastrzeżenie', self::DISCLAIMER]);
         $this->row($writer, []);
 
@@ -96,6 +107,7 @@ final class CsvReportWriter
         $this->row($writer, ['Koszty zbycia', (string) $report->stock->disposalCost->value()]);
         $this->row($writer, ['Dochod', (string) $report->stock->income->value()]);
         $this->row($writer, ['Strata', (string) $report->stock->loss->value()]);
+        $this->row($writer, ['Podstawa opodatkowania', (string) $report->stock->taxBasis->value()]);
         $this->row($writer, ['Podatek 19%', (string) $report->stock->tax->value()]);
         $this->row($writer, []);
 
@@ -114,7 +126,7 @@ final class CsvReportWriter
         $this->row($writer, ['Pozycja', 'Kwota (PLN)']);
         $this->row($writer, ['Do odliczenia', (string) $scenario->creditableTax->value()]);
         $this->row($writer, ['Dywidendy - do zaplaty', (string) $scenario->taxDue->value()]);
-        $this->row($writer, ['Podatek lacznie', (string) $report->totalTaxFor($chosen)->value()]);
+        $this->row($writer, ['Podatek lacznie przed zaokragleniem', (string) $report->totalTaxFor($chosen)->value()]);
         $this->row($writer, ['Podatek lacznie w pelnych zlotych', (string) $report->totalTaxRoundedFor($chosen)->value()]);
         $this->row($writer, []);
     }
@@ -416,6 +428,9 @@ final class CsvReportWriter
                 $messages[] = self::SPECIFIC_LOT_NOTE;
                 break;
             }
+        }
+        if ($report->stock->hasShortSales()) {
+            $messages[] = self::SHORT_SALE_NOTE;
         }
         if ([] === $messages) {
             return;

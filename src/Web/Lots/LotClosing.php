@@ -26,6 +26,8 @@ final readonly class LotClosing
         public ?Decimal $unmatched,
         public array $problems,
         public bool $editable,
+        /** A buy that covers a short sale: it takes no lot of shares held. */
+        public bool $coversShort = false,
     ) {
     }
 }

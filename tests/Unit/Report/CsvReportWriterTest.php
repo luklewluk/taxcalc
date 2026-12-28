@@ -10,6 +10,7 @@ use App\Fifo\LotMethod;
 use App\Fifo\Trade;
 use App\Model\ClosedPosition;
 use App\Model\Dividend;
+use App\Model\ShortSaleRate;
 use App\Money\Amount;
 use App\Money\Decimal;
 use App\Report\CsvReportWriter;
@@ -43,6 +44,25 @@ final class CsvReportWriterTest extends TestCase
         self::assertStringContainsString('600.00', $csv);
         // Summary figures.
         self::assertStringContainsString('200.00', $csv);
+    }
+
+    /**
+     * The basis is stated, because the 19% is taken of it and not of the income;
+     * the total with grosze says it is no figure of the form.
+     */
+    public function testSummaryStatesTheBasisAndBothTotals(): void
+    {
+        // Income 250.65 USD * 4 = 1002.60 PLN; dividend 132.20 USD * 4 * 19% = 100.472.
+        $csv = $this->write(
+            [self::position('AAPL', 'US', '2024-05-04', '100.00', '2024-12-16', '350.65')],
+            [self::dividend('AAPL', 'US', '2024-06-10', '132.20', '0.00')],
+        );
+
+        self::assertMatchesRegularExpression('/^"?Dochod"?,1002\.60$/m', $csv);
+        self::assertMatchesRegularExpression('/^"?Podstawa opodatkowania"?,1003$/m', $csv);
+        self::assertMatchesRegularExpression('/^"?Podatek 19%"?,190\.57$/m', $csv);
+        self::assertMatchesRegularExpression('/^"?Podatek lacznie przed zaokragleniem"?,291\.04$/m', $csv);
+        self::assertMatchesRegularExpression('/^"?Podatek lacznie w pelnych zlotych"?,291$/m', $csv);
     }
 
     public function testIncludesTheNbpRateDateForEachLeg(): void
@@ -168,12 +188,39 @@ final class CsvReportWriterTest extends TestCase
         self::assertStringContainsString(',Opcja,krotka,2024-04-19,4.0000,2024-03-03', $csv);
     }
 
+    /** The file leaves the page, so it says which reading its rates follow and what they leave out. */
+    public function testAShortSaleStatesItsRateAndTheCostsThatAreNotInIt(): void
+    {
+        $short = new ClosedPosition(
+            'AAA',
+            'US',
+            'USD',
+            new DateTimeImmutable('2024-04-19'),
+            Amount::of('80', 'USD'),
+            new DateTimeImmutable('2024-03-04'),
+            Amount::of('99', 'USD'),
+            Decimal::of('1'),
+            'as.csv',
+            sellCommission: Amount::of('1', 'USD'),
+            direction: \App\Fifo\PositionDirection::Short,
+        );
+
+        $csv = $this->write([$short], []);
+        self::assertStringContainsString(',Akcje,krotka,2024-04-19,4.0000,2024-03-03', $csv);
+        self::assertStringContainsString('"Kurs przychodu z krotkiej sprzedazy","'.ShortSaleRate::Sale->label().'"', $csv);
+        self::assertStringContainsString('pozyczenie', $csv);
+
+        $csv = $this->write([$short->withShortSaleRate(ShortSaleRate::Cover)], []);
+        self::assertStringContainsString('"Kurs przychodu z krotkiej sprzedazy","'.ShortSaleRate::Cover->label().'"', $csv);
+    }
+
     public function testAStockOnlyReportKeepsItsSectionTitle(): void
     {
         $csv = $this->write([self::position('AAA', 'US', '2024-05-04', '100.00', '2024-12-16', '150.00')], []);
 
         self::assertStringContainsString('AKCJE I ETF (PIT-38 czesc C)', $csv);
         self::assertStringContainsString(',Akcje,dluga,2024-12-16,,', $csv);
+        self::assertStringNotContainsString('krotkiej sprzedazy', $csv);
     }
 
     public function testEveryPositionNamesHowItsLotWasChosen(): void

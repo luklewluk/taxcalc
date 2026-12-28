@@ -98,6 +98,30 @@ final class DividendCreditScenariosTest extends TestCase
         self::assertSame('0.00', (string) $item->nsa->taxDue->toScale(2)->value());
     }
 
+    /**
+     * The three form fields (47, 48 and 49 on PIT-38(18)) have to add up under
+     * either reading, also when one country hits its cap and another does not.
+     */
+    public function testPolishTaxLessTheCreditIsTheTaxDueAcrossCountries(): void
+    {
+        $result = $this->calculator->calculate([
+            self::dividend('US', 'USD', '2025-04-02', '100.00', '15.00'),
+            self::dividend('DE', 'USD', '2025-04-02', '100.00', '26.38'),
+        ]);
+
+        self::assertSame('152.00', (string) $result->totalPolishTax->value());
+        self::assertSame('165.52', (string) $result->totalWithheldTax->value());
+        self::assertSame('120.00', (string) $result->conservative->creditableTax->value());
+        self::assertSame('32.00', (string) $result->conservative->taxDue->value());
+        self::assertSame('136.00', (string) $result->nsa->creditableTax->value());
+        self::assertSame('16.00', (string) $result->nsa->taxDue->value());
+
+        foreach ([$result->conservative, $result->nsa] as $scenario) {
+            self::assertLessThanOrEqual(0, $scenario->creditableTax->compareTo($result->totalPolishTax));
+            self::assertSame(0, $result->totalPolishTax->minus($scenario->creditableTax)->compareTo($scenario->taxDue));
+        }
+    }
+
     public function testNoWithholdingMeansBothScenariosChargeTheFullNineteenPercent(): void
     {
         $result = $this->calculate('IE', '100.00', '0');

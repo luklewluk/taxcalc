@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web;
 
+use App\Model\ShortSaleRate;
 use App\Settlement\SettlementCycle;
 use App\Tax\AccountFeeTreatment;
 use App\Tax\CreditMethod;
@@ -24,13 +25,41 @@ final readonly class SettingsProvider
         mixed $creditMethod,
         mixed $settlementCycle = null,
         mixed $accountFees = null,
+        mixed $shortSaleRate = null,
     ): WorkbenchSettings {
         return new WorkbenchSettings(
             self::source($countrySource) ?? CountrySource::Exchange,
             self::method($creditMethod) ?? CreditMethod::Conservative,
             self::cycle($settlementCycle) ?? SettlementCycle::TradeDate,
             is_scalar($accountFees) ? AccountFeeTreatment::tryFrom((string) $accountFees) ?? AccountFeeTreatment::Excluded : AccountFeeTreatment::Excluded,
+            is_scalar($shortSaleRate) ? ShortSaleRate::tryFrom((string) $shortSaleRate) ?? ShortSaleRate::Sale : ShortSaleRate::Sale,
         );
+    }
+
+    /**
+     * @return array<string, string> value => label, for the settings select
+     */
+    public function shortSaleRates(): array
+    {
+        $options = [];
+        foreach (ShortSaleRate::cases() as $case) {
+            $options[$case->value] = $case->label();
+        }
+
+        return $options;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function shortSaleRateHelp(): array
+    {
+        $help = [];
+        foreach (ShortSaleRate::cases() as $case) {
+            $help[$case->value] = $case->description();
+        }
+
+        return $help;
     }
 
     /**

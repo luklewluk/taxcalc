@@ -9,7 +9,7 @@ final readonly class FifoResult
     /**
      * @param list<FifoMatch>     $matches
      * @param list<UnmatchedSell> $unmatchedSells
-     * @param list<FifoViolation> $violations     option queues only
+     * @param list<FifoViolation> $violations     what could not be settled as declared
      * @param list<OpenPosition>  $openPositions  what every queue still holds, oldest first
      */
     public function __construct(

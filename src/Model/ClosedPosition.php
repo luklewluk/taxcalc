@@ -18,10 +18,11 @@ use DateTimeImmutable;
  * This is the common shape every importer produces and the only shape the tax
  * calculator understands.
  *
- * Przychód is always the sell leg and koszt the buy leg. For a stock or a bought
- * option the sell closes the position; for a written option (`Short`) the sell
- * opened it and the buy closes it - which moves the tax year and the date the
- * przychód is converted at to the buy leg, see {@see closeDate()}.
+ * Przychód is always the sell leg and koszt the buy leg. Usually the sell closes
+ * the position; for a written option and a short sale of shares (`Short`) the
+ * sell opened it and the buy closes it, which moves the tax year to the buy leg,
+ * see {@see closeDate()}. What rate converts the przychód is a separate question,
+ * see {@see revenueDate()}.
  */
 final readonly class ClosedPosition
 {
@@ -74,31 +75,41 @@ final readonly class ClosedPosition
          */
         public ?DateTimeImmutable $buySettlement = null,
         public ?DateTimeImmutable $sellSettlement = null,
+        /** The rate of a short sale's proceeds; read for shares only. Outside {@see fingerprint()}. */
+        public ShortSaleRate $shortSaleRate = ShortSaleRate::Sale,
     ) {
+        // Fees feed the declared przychód and koszt, so they get the same
+        // treatment as the legs. Refusing here rather than in the tax layer is
+        // deliberate: Amount::plus() would throw CurrencyMismatchException,
+        // a LogicException nothing on the report path catches, while every
+        // caller of this constructor already turns InvalidRecordException into
+        // a message on the offending row. They come first, because the sell leg
+        // is judged together with its fee.
+        self::assertFee('prowizja zakupu', $buyCommission, $currency);
+        self::assertFee('prowizja sprzedaży', $sellCommission, $currency);
+        self::assertFee('AutoFX zakupu', $buyAutoFx, $currency);
+        self::assertFee('AutoFX sprzedaży', $sellAutoFx, $currency);
+
         // Invariants live here because this is the one type every importer
         // produces and every form submission is mapped into. A negative or zero
         // leg would otherwise turn into a plausible-looking tax figure.
         if (InstrumentKind::Option !== $kind) {
-            if (PositionDirection::Short === $direction) {
-                throw new InvalidRecordException(
-                    'Krótka sprzedaż akcji nie jest obsługiwana - sprzedaż musi mieć pokrycie we wcześniejszym zakupie.',
-                );
-            }
-
             self::assertPositive('kwota zakupu', $buyAmount, $currency);
-            self::assertPositive('kwota sprzedaży', $sellAmount, $currency);
-        } else {
+            $this->assertSale();
+        } elseif (PositionDirection::Long === $direction) {
             // An option expires or is assigned at nothing, so its *closing* leg
-            // may be zero - and then it cannot have cost a fee. The opening leg
-            // is a premium that was really paid or received.
-            $long = PositionDirection::Long === $direction;
-            self::assertPositive($long ? 'kwota zakupu' : 'kwota sprzedaży', $long ? $buyAmount : $sellAmount, $currency);
-            self::assertNotNegative($long ? 'kwota sprzedaży' : 'kwota zakupu', $long ? $sellAmount : $buyAmount, $currency);
+            // may be zero. The opening leg is a premium that was really paid or
+            // received.
+            self::assertPositive('kwota zakupu', $buyAmount, $currency);
+            $this->assertSale(mayCloseAtNothing: true);
+        } else {
+            $this->assertSale();
+            self::assertNotNegative('kwota zakupu', $buyAmount, $currency);
 
-            $closing = $long ? $sellAmount : $buyAmount;
-            $closingFees = $long ? [$sellCommission, $sellAutoFx] : [$buyCommission, $buyAutoFx];
-            foreach ($closingFees as $fee) {
-                if ($closing->isZero() && null !== $fee && !$fee->isZero()) {
+            // A buy includes its fee, so a buy of zero cannot have cost one. (A
+            // sale of zero with a fee is a sale the fee used up.)
+            foreach ([$buyCommission, $buyAutoFx] as $fee) {
+                if ($buyAmount->isZero() && null !== $fee && !$fee->isZero()) {
                     throw new InvalidRecordException(sprintf(
                         'Zamknięcie opcji kwotą 0 (wygaśnięcie, przydział) nie może mieć opłaty %s %s.',
                         (string) $fee->value(),
@@ -111,17 +122,6 @@ final readonly class ClosedPosition
         if (null !== $quantity && !$quantity->isPositive()) {
             throw InvalidRecordException::quantityMustBePositive((string) $quantity);
         }
-
-        // Fees feed the declared przychód and koszt, so they get the same
-        // treatment as the legs. Refusing here rather than in the tax layer is
-        // deliberate: Amount::plus() would throw CurrencyMismatchException,
-        // a LogicException nothing on the report path catches, while every
-        // caller of this constructor already turns InvalidRecordException into
-        // a message on the offending row.
-        self::assertFee('prowizja zakupu', $buyCommission, $currency);
-        self::assertFee('prowizja sprzedaży', $sellCommission, $currency);
-        self::assertFee('AutoFX zakupu', $buyAutoFx, $currency);
-        self::assertFee('AutoFX sprzedaży', $sellAutoFx, $currency);
     }
 
     /**
@@ -147,6 +147,29 @@ final readonly class ClosedPosition
         ));
 
         return [] === $reported ? null : Amount::sum($this->currency, ...$reported);
+    }
+
+    /**
+     * The sell leg is net of the broker's fee, so it may be zero or below when
+     * the fee used the proceeds up; what counts is the przychód, the net with
+     * the fee back. That may round to nothing for a slice of such a sale (one
+     * share out of a hundred), never fall below it. A sale of zero without a fee
+     * is only an option closing at nothing.
+     */
+    private function assertSale(bool $mayCloseAtNothing = false): void
+    {
+        if ($this->sellAmount->currency() !== $this->currency) {
+            throw InvalidRecordException::currencyMismatch('kwota sprzedaży', $this->currency, $this->sellAmount->currency());
+        }
+
+        if ($this->sellAmount->isPositive() || ($mayCloseAtNothing && $this->sellAmount->isZero())) {
+            return;
+        }
+
+        $fee = $this->disposalFee();
+        if (null === $fee || !$fee->isPositive() || $this->sellAmount->plus($fee)->isNegative()) {
+            throw InvalidRecordException::amountMustBePositive('kwota sprzedaży', $this->sellAmount);
+        }
     }
 
     private static function assertFee(string $field, ?Amount $fee, string $currency): void
@@ -232,7 +255,20 @@ final readonly class ClosedPosition
             $this->buyCommission, $this->sellCommission, $this->buyAutoFx, $this->sellAutoFx,
             $this->broker, $this->symbol, $this->buyTradeId, $this->sellTradeId,
             $this->buyUnitPrice, $this->sellUnitPrice, $this->kind, $this->direction, $this->lotMethod,
-            $buy, $sell,
+            $buy, $sell, $this->shortSaleRate,
+        );
+    }
+
+    /** The same position with the chosen rate for the proceeds of a short sale. */
+    public function withShortSaleRate(ShortSaleRate $rate): self
+    {
+        return new self(
+            $this->name, $this->countryCode, $this->currency, $this->buyDate, $this->buyAmount,
+            $this->sellDate, $this->sellAmount, $this->quantity, $this->source, $this->lineageKey,
+            $this->buyCommission, $this->sellCommission, $this->buyAutoFx, $this->sellAutoFx,
+            $this->broker, $this->symbol, $this->buyTradeId, $this->sellTradeId,
+            $this->buyUnitPrice, $this->sellUnitPrice, $this->kind, $this->direction, $this->lotMethod,
+            $this->buySettlement, $this->sellSettlement, $rate,
         );
     }
 
@@ -258,14 +294,35 @@ final readonly class ClosedPosition
         return PositionDirection::Short === $this->direction;
     }
 
+    /** Shares sold short, as opposed to a written option. */
+    public function isShortSale(): bool
+    {
+        return $this->isShort() && !$this->isOption();
+    }
+
+    /**
+     * An option that expired or was assigned: its closing leg moved no cash and
+     * cost no fee. A closing sale of zero *with* a fee was an ordinary trade.
+     */
+    public function closedAtNothing(): bool
+    {
+        if (!$this->isOption()) {
+            return false;
+        }
+
+        return $this->isShort()
+            ? $this->buyAmount->isZero()
+            : $this->sellAmount->isZero() && !($this->disposalFee()?->isPositive() ?? false);
+    }
+
     public function openDate(): DateTimeImmutable
     {
         return $this->isShort() ? $this->sellDate : $this->buyDate;
     }
 
     /**
-     * The day the position closed: the sale, or for a written option the buy
-     * that closed it (buy-to-close, expiry, assignment).
+     * The day the position closed: the sale, or for a short position the buy
+     * that closed it (a cover, a buy-to-close, expiry, assignment).
      */
     public function closeDate(): DateTimeImmutable
     {
@@ -273,14 +330,19 @@ final readonly class ClosedPosition
     }
 
     /**
-     * The day the przychód arises, whose preceding business day's NBP rate
-     * converts it (art. 11a ust. 1). An option premium is przychód only when
-     * the position closes (art. 17 ust. 1b), so for a written option that is
-     * the closing buy, not the day the premium was received.
+     * The day whose preceding business day's NBP rate converts the przychód
+     * (art. 11a ust. 1). An option premium is przychód only when the position
+     * closes (art. 17 ust. 1b), so for a written option that is the closing
+     * buy, not the day the premium was received. For a short sale of shares the
+     * law leaves it open and {@see ShortSaleRate} decides.
      */
     public function revenueDate(): DateTimeImmutable
     {
-        return $this->isShort() ? $this->buyRateDate() : $this->sellRateDate();
+        if (!$this->isShort() || ($this->isShortSale() && ShortSaleRate::Sale === $this->shortSaleRate)) {
+            return $this->sellRateDate();
+        }
+
+        return $this->buyRateDate();
     }
 
     /**
@@ -301,13 +363,20 @@ final readonly class ClosedPosition
 
     /**
      * The tax year a position belongs to is the year the income was realised,
-     * i.e. the year it *closed* - the sale for a stock - or, under a settlement
-     * cycle, the year that closing leg settled. The opening leg may well be from
-     * an earlier year.
+     * i.e. the year it *closed* - the sale of shares held, the cover of shares
+     * sold short (art. 24 ust. 13) - or, under a settlement cycle, the year that
+     * closing leg settled. The opening leg may well be from an earlier year, and
+     * the rate that converts the przychód never moves it.
      */
     public function taxYear(): int
     {
-        return (int) $this->revenueDate()->format('Y');
+        return (int) ($this->isShort() ? $this->buyRateDate() : $this->sellRateDate())->format('Y');
+    }
+
+    /** The year the position was opened, counted on the same day as {@see taxYear()}. */
+    public function openYear(): int
+    {
+        return (int) ($this->isShort() ? $this->sellRateDate() : $this->buyRateDate())->format('Y');
     }
 
     /**
@@ -322,9 +391,9 @@ final readonly class ClosedPosition
      */
     public function fingerprint(): string
     {
-        // Appended only for options, so every stock position keeps the identity
-        // a workbench posted before options existed.
-        $kind = $this->isOption() ? '|'.$this->kind->value.'|'.$this->direction->value : '';
+        // Appended only for options and short sales, so every ordinary stock
+        // position keeps the identity a workbench posted before they existed.
+        $kind = $this->isOption() || $this->isShort() ? '|'.$this->kind->value.'|'.$this->direction->value : '';
 
         if (null !== $this->lineageKey) {
             return hash('sha256', 'position-lineage|'.$this->lineageKey.$kind);

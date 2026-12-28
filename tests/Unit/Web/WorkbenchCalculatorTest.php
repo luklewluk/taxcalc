@@ -19,6 +19,7 @@ use App\Settlement\SettlementCycle;
 use App\Web\WorkbenchCalculator;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -175,6 +176,107 @@ final class WorkbenchCalculatorTest extends TestCase
         self::assertSame('2025-12-16', $position->sellSettlement?->format('Y-m-d'));
         self::assertNull($position->buySettlement);
         self::assertSame('2026-01-16', $position->revenueDate()->format('Y-m-d'));
+    }
+
+    /** Cash of zero is no expiry when a fee used the proceeds up: the sale settles like any other. */
+    public function testASaleThatNetsZeroAfterItsFeeStillFollowsTheSettlementCycle(): void
+    {
+        $option = static fn (string $date, string $quantity, string $total, PositionEffect $effect): Trade => new Trade(
+            'AAA 16JAN26 50 P',
+            new DateTimeImmutable($date.' 10:00:00'),
+            Decimal::of($quantity),
+            Amount::of($total, 'USD'),
+            externalId: 'auto:'.$date,
+            instrument: new InstrumentDetails('AAA 16JAN26 50 P', 'US', 'XCBO'),
+            broker: 'IBKR',
+            commission: Amount::of('1.00', 'USD'),
+            fifoPool: 'AAA 16JAN26 50 P@USD',
+            kind: InstrumentKind::Option,
+            effect: $effect,
+        );
+
+        $position = (new WorkbenchCalculator(new FifoMatcher()))->settle([
+            $option('2025-12-01', '1', '51', PositionEffect::Open),
+            $option('2025-12-31', '-1', '0.00', PositionEffect::Close),
+        ], cycle: SettlementCycle::Market)->positions[0];
+
+        self::assertSame('2026-01-02', $position->sellSettlement?->format('Y-m-d'));
+        self::assertSame(2026, $position->taxYear());
+    }
+
+    /**
+     * The net and the fee of a slice round on their own, so together they could
+     * say that some shares brought less than nothing. Every slice brings zero
+     * or more and the parts add up to the sale. (A slice whose net *and* fee
+     * both round to zero is still refused, as it is for any other sale.)
+     *
+     * @param list<string> $lots
+     */
+    #[DataProvider('smallSales')]
+    public function testASaleBelowItsFeeSettlesOverAnyLots(array $lots, string $net, string $fee, string $brought): void
+    {
+        $trades = [];
+        $total = Decimal::zero();
+        foreach ($lots as $index => $quantity) {
+            $trades[] = self::withFee(sprintf('2025-01-%02d', $index + 1), $quantity, '100.00', '1.00');
+            $total = $total->plus(Decimal::of($quantity));
+        }
+        $trades[] = self::withFee('2025-03-03', (string) $total->negated(), $net, $fee);
+
+        $settlement = (new WorkbenchCalculator(new FifoMatcher()))->settle($trades);
+
+        self::assertSame([], $settlement->errors);
+        self::assertCount(count($lots), $settlement->positions);
+
+        $sum = Amount::zero('USD');
+        foreach ($settlement->positions as $position) {
+            $gross = $position->sellAmount->plus($position->sellCommission ?? Amount::zero('USD'));
+            self::assertFalse($gross->isNegative());
+            $sum = $sum->plus($gross);
+        }
+        self::assertSame(0, $sum->compareTo(Amount::of($brought, 'USD')));
+    }
+
+    /** @return iterable<string, array{list<string>, string, string, string}> */
+    public static function smallSales(): iterable
+    {
+        yield 'one share out of a hundred' => [['1', '99'], '-0.50', '1.00', '0.50'];
+        yield 'the slices would bring more than the sale' => [['24', '19', '29', '26', '8', '54', '16', '3'], '-0.91', '1.31', '0.40'];
+        yield 'the last slice would go below zero' => [['1', '22', '20', '45', '57', '55', '50'], '-1.01', '2.94', '1.93'];
+        yield 'the sale brought one cent' => [['58', '22', '54', '25', '57', '54', '14'], '-1.98', '1.99', '0.01'];
+    }
+
+    /** 0.0067 rounds up to 0.01, so 150 slices of a 1.00 fee would take 1.50 of it. */
+    public function testTheSlicesOfASaleFeeNeverTakeMoreThanTheFee(): void
+    {
+        $trades = [];
+        for ($day = 0; $day < 150; ++$day) {
+            $trades[] = self::withFee((new DateTimeImmutable('2024-01-01'))->modify(sprintf('+%d days', $day))->format('Y-m-d'), '1', '10.00', '0.00');
+        }
+        $trades[] = self::withFee('2025-03-03', '-150', '1500.00', '1.00');
+
+        $settlement = (new WorkbenchCalculator(new FifoMatcher()))->settle($trades);
+
+        self::assertSame([], $settlement->errors);
+        $fees = Amount::zero('USD');
+        foreach ($settlement->positions as $position) {
+            self::assertFalse($position->sellCommission?->isNegative());
+            $fees = $fees->plus($position->sellCommission ?? Amount::zero('USD'));
+        }
+        self::assertSame('1.00', (string) $fees->value());
+    }
+
+    private static function withFee(string $date, string $quantity, string $total, string $fee): Trade
+    {
+        return new Trade(
+            'AAA',
+            new DateTimeImmutable($date),
+            Decimal::of($quantity),
+            Amount::of($total, 'USD'),
+            externalId: $date,
+            instrument: new InstrumentDetails('AAA', 'US'),
+            commission: Amount::of($fee, 'USD'),
+        );
     }
 
     /** @return list<Trade> */

@@ -112,7 +112,10 @@ final readonly class LotBoardBuilder
                     }
                     $problems = array_values(array_unique($problems));
 
-                    $editable = !$group->isOption && !$group->mixedKinds && $ledger->fifoAvailable && $fieldValid
+                    // A sale that went short took every lot there was, so no
+                    // choice is left - only one already made can be undone.
+                    $short = $entry->detail?->opensShort() ?? false;
+                    $editable = (!$short || $specific) && !$group->isOption && !$group->mixedKinds && $ledger->fifoAvailable && $fieldValid
                         && isset($valid[$entry->id]) && $valid[$entry->id]->isSell();
                     $unmatched = $entry->detail?->unmatchedQuantity;
 
@@ -126,6 +129,7 @@ final readonly class LotBoardBuilder
                         $unmatched,
                         $problems,
                         $editable,
+                        !$group->isOption && 'BUY' === strtoupper($entry->row['side'] ?? ''),
                     );
 
                     $hasSpecific = $hasSpecific || $specific;
@@ -234,19 +238,30 @@ final readonly class LotBoardBuilder
     }
 
     /**
-     * Which pane a row belongs to. A stock buy opens and a stock sale closes; an
-     * option says so itself, and a close-then-open is both.
+     * Which pane a row belongs to: opening, closing or both. For shares FIFO's
+     * answer decides, because a code alone does not tell: a sale coded as an
+     * opening may still have taken a lot. Where FIFO has none (a finding, no
+     * run), a buy opens unless it covers and a sale closes. An option says so
+     * itself, and a close-then-open is both.
      *
      * @return array{bool, bool}
      */
     private static function sides(LedgerEntry $entry): array
     {
         $side = strtoupper($entry->row['side'] ?? '');
+        $effect = $entry->row['effect'] ?? '';
         if (!$entry->isOption) {
-            return ['BUY' === $side, 'SELL' === $side];
+            $detail = $entry->detail;
+            $opens = null !== $detail && ([] !== $detail->closedBy || null !== $detail->openQuantity);
+            $closes = null !== $detail && ([] !== $detail->closes || null !== $detail->unmatchedQuantity || null !== $detail->strayCoverQuantity);
+            if ($opens || $closes) {
+                return [$opens, $closes];
+            }
+
+            return 'BUY' === $side ? ['close' !== $effect, 'close' === $effect] : [false, 'SELL' === $side];
         }
 
-        return match ($entry->row['effect'] ?? '') {
+        return match ($effect) {
             'open' => [true, false],
             'close' => [false, true],
             'close_open' => [true, true],

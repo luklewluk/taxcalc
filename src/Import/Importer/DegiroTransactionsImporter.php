@@ -209,7 +209,13 @@ final class DegiroTransactionsImporter implements TradeSourceImporterInterface
                 $commission = self::optionalFee($table, $row, $commissionColumn, $currency, 'prowizja');
                 $autoFx = self::optionalFee($table, $row, $autoFxColumn, $currency, 'AutoFX');
 
-                if ($amount->isZero()) {
+                // A small sale can bring less than its fees took: the total is
+                // then zero or below, and only the fees tell it from a misread
+                // column or a corporate action.
+                $feeUsedUpTheSale = $quantity->isNegative() && !$amount->isPositive()
+                    && Amount::sum($currency, Amount::fromDecimal($amount, $currency), ...array_values(array_filter([$commission, $autoFx])))->isPositive();
+
+                if ($amount->isZero() && !$feeUsedUpTheSale) {
                     // A row that moves shares without moving cash is a corporate
                     // action - a split, a merger, a rights issue. Those change
                     // the quantity and the cost basis of everything that follows
@@ -232,7 +238,9 @@ final class DegiroTransactionsImporter implements TradeSourceImporterInterface
                 /** @var array{int, string|null} $priceColumn */
                 $price = self::optionalPrice($table, $row, $priceColumn);
 
-                self::assertSignsAgree($quantity, $amount, $currency);
+                if (!$feeUsedUpTheSale) {
+                    self::assertSignsAgree($quantity, $amount, $currency);
+                }
 
                 $date = DateParser::parseWithTime(
                     $table->value($row, $columns['data']),
@@ -271,7 +279,7 @@ final class DegiroTransactionsImporter implements TradeSourceImporterInterface
                     $isin,
                     $date,
                     $quantity,
-                    Amount::fromDecimal($amount->abs(), $currency),
+                    Amount::fromDecimal($feeUsedUpTheSale ? $amount : $amount->abs(), $currency),
                     $orderId ?? self::syntheticId($signature),
                     sprintf('%s (%s)', $source->name, CsvFormat::DegiroTransactions->label()),
                     new InstrumentDetails(

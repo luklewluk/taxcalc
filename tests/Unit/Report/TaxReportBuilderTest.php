@@ -142,6 +142,42 @@ final class TaxReportBuilderTest extends TestCase
         self::assertSame('40', (string) $report->totalTaxConservativeRounded->value());
     }
 
+    /**
+     * The form adds up fields that are already rounded: 190 + 100 = 290. Rounding
+     * the sum of the exact taxes (190.38 + 100.472) would declare 291.
+     */
+    public function testTheTotalInFullZlotyIsTheSumOfTheRoundedParts(): void
+    {
+        $position = new ClosedPosition(
+            'AAA',
+            'PL',
+            'PLN',
+            new DateTimeImmutable('2024-01-01'),
+            Amount::of('1000.00', 'PLN'),
+            new DateTimeImmutable('2024-06-01'),
+            Amount::of('2002.00', 'PLN'),
+            null,
+            'test',
+        );
+        $dividend = new Dividend(
+            'AAA',
+            'US',
+            'PLN',
+            new DateTimeImmutable('2024-05-05'),
+            Amount::of('528.80', 'PLN'),
+            Amount::of('0.00', 'PLN'),
+            'test',
+        );
+
+        $report = $this->build([$position], [$dividend], 2024);
+
+        self::assertSame('190', (string) $report->stock->taxRoundedToZloty->value());
+        self::assertSame('100', (string) $report->dividends->conservative->taxDueRoundedToZloty->value());
+        self::assertSame('290', (string) $report->totalTaxConservativeRounded->value());
+        self::assertSame('290', (string) $report->totalTaxNsaRounded->value());
+        self::assertSame('290.85', (string) $report->totalTaxConservative->value());
+    }
+
     public function testEmptyYearProducesAnEmptyButValidReport(): void
     {
         $report = $this->build([], [], 2024);

@@ -210,6 +210,39 @@ final class TradeLedgerBuilderTest extends TestCase
         self::assertSame(PositionDirection::Short, $ledger->sections[0]->groups[0]->direction);
     }
 
+    /** Shares held and shares owed are not one number. */
+    public function testAShortSaleOfSharesIsClosedByItsCoverAndCountedApartFromTheSharesHeld(): void
+    {
+        $short = self::stock('AAA', '2025-02-03', '-10', '1000.00', effect: PositionEffect::Open);
+        $cover = self::stock('AAA', '2025-03-03', '4', '320.00', effect: PositionEffect::Close);
+        $lot = self::stock('AAA', '2025-04-03', '3', '270.00', effect: PositionEffect::Open);
+
+        $ledger = $this->ledger([$short, $cover, $lot]);
+
+        $opening = $ledger->entry($short->id())?->detail;
+        self::assertNotNull($opening);
+        self::assertTrue($opening->opensShort());
+        self::assertFalse($opening->coversShort());
+        self::assertSame('6', (string) $opening->openQuantity);
+        self::assertNull($opening->taxYear);
+
+        $closing = $ledger->entry($cover->id())?->detail;
+        self::assertNotNull($closing);
+        self::assertTrue($closing->coversShort());
+        self::assertFalse($closing->opensShort());
+        self::assertSame($short->id(), $closing->closes[0]->counterpartId);
+        self::assertSame(2025, $closing->taxYear);
+        self::assertSame('320.00', (string) $closing->income?->value());
+
+        self::assertFalse($ledger->entry($lot->id())?->detail?->opensShort());
+
+        $group = $ledger->sections[0]->groups[0];
+        self::assertSame('3', (string) $group->openQuantity);
+        self::assertSame('6', (string) $group->openShortQuantity);
+        self::assertFalse($group->isClosed());
+        self::assertFalse($this->ledger([$short, $cover])->sections[0]->groups[0]->isClosed());
+    }
+
     public function testASaleWithoutAPurchaseSaysWhatIsMissing(): void
     {
         $orphan = self::stock('AAA', '2025-02-27', '-31', '15000.00');
@@ -389,6 +422,7 @@ final class TradeLedgerBuilderTest extends TestCase
         string $name = '',
         string $country = 'US',
         ?string $externalId = null,
+        ?PositionEffect $effect = null,
     ): Trade {
         return new Trade(
             $symbol,
@@ -401,6 +435,7 @@ final class TradeLedgerBuilderTest extends TestCase
             broker: 'IBKR',
             commission: null === $commission ? null : Amount::of($commission, $currency),
             fifoPool: $symbol.'@'.$currency,
+            effect: $effect,
         );
     }
 

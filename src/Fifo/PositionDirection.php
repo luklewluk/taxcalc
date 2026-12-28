@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Fifo;
 
 /**
- * Which side opened a position. Long: bought, then sold. Short: written (sold)
- * first and closed by a buy - which exists only for options here.
+ * Which side opened a position. Long: bought, then sold. Short: sold first - an
+ * option written, shares sold short - and closed by a buy.
  */
 enum PositionDirection: string
 {

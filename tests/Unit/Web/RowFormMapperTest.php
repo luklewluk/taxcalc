@@ -96,6 +96,25 @@ final class RowFormMapperTest extends TestCase
         self::assertSame('1400.00', (string) $result->trades[0]->grossAmount->value());
     }
 
+    /** The market of a leg is its venue's country; the row's own country may follow the ISIN instead. */
+    public function testTheVenueOfATradeSurvivesTheForm(): void
+    {
+        $mapper = new RowFormMapper();
+        $trade = new Trade(
+            'ETF',
+            new DateTimeImmutable('2024-05-04 09:15:00'),
+            Decimal::of('3'),
+            Amount::of('1400.00', 'USD'),
+            instrument: new InstrumentDetails('ETF', 'IE', 'XNYS'),
+            broker: 'IBKR',
+        );
+
+        $mapped = $mapper->mapTrades([$mapper->tradeToForm($trade)])->trades[0];
+
+        self::assertSame('XNYS', $mapped->instrument?->exchangeCode);
+        self::assertSame('XNYS', $mapper->tradeToForm($mapped)['exchange']);
+    }
+
     public function testANewTradeRowIsGivenTheIdOfTheTradeItBecame(): void
     {
         $mapper = new RowFormMapper();

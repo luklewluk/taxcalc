@@ -92,6 +92,61 @@ niepełnym zbiorze danych podczas awarii NBP lub przy nieobsługiwanej walucie.
   pozostaje w audycie FIFO z ostrzeżeniem. Dywidendy nie tworzą PIT/ZG ani nie zwiększają
   liczby załączników.
 
+#### Krótka sprzedaż akcji
+
+Sprzedaż pożyczonych akcji otwiera krótką pozycję, a **odkup** ją zamyka. Dochód ustala się na
+dzień zwrotu pożyczonych papierów (art. 24 ust. 13 ustawy o PIT) jako przychód ze sprzedaży
+pomniejszony o wydatki, w tym na zakup zwróconych papierów (ust. 14). Dlatego:
+
+- **Rok podatkowy** wyznacza odkup, nie sprzedaż. Dniem zwrotu jest data transakcji odkupu albo
+  dzień jej rozliczenia, jeśli tak ustawisz [dzień przeliczenia](#dzień-przeliczenia-data-transakcji-albo-dzień-rozliczenia).
+  Pozycja jeszcze nieodkupiona nie jest rozliczana.
+- **Koszt** to odkup, przeliczony kursem sprzed odkupu. Prowizja od sprzedaży jest kosztem po
+  kursie sprzed sprzedaży.
+- **Kurs przychodu** nie wynika wprost z przepisów, więc wybierasz go w Ustawieniach („Krótka
+  sprzedaż akcji”):
+  - *Kurs sprzed dnia sprzedaży* — domyślnie. Przychód ze zbycia papierów powstaje, gdy ich
+    własność przechodzi na nabywcę (art. 17 ust. 1ab pkt 1), a przelicza się go kursem sprzed
+    tego dnia (art. 11a ust. 1).
+  - *Kurs sprzed dnia odkupu* — skoro dochód ustala się na dzień zwrotu papierów, przychód też
+    można przypisać do tego dnia.
+
+Przykład: 10 akcji sprzedanych krótko po 100 USD przy kursie 4,00 i odkupionych po 80 USD przy
+kursie 3,60, bez prowizji.
+
+| Kurs przychodu | Przychód | Koszt | Dochód |
+| --- | --- | --- | --- |
+| Sprzed sprzedaży | 4000,00 PLN | 2880,00 PLN | **1120,00 PLN** |
+| Sprzed odkupu | 3600,00 PLN | 2880,00 PLN | **720,00 PLN** |
+
+**Jak kalkulator rozpoznaje krótką sprzedaż.** Decyduje oznaczenie transakcji, nigdy kolejność
+wierszy — sprzedaż bez pokrycia bez takiego oznaczenia wygląda tak samo jak brak starszego
+wyciągu i tak jest zgłaszana.
+
+- **IBKR:** kody `O` (otwarcie) i `C` (zamknięcie) z wyciągu. Odkup zamyka najstarszą krótką
+  sprzedaż i nigdy nie staje się kosztem zwykłej sprzedaży.
+- **DEGIRO i wiersze wpisane ręcznie:** ustaw w edycji transakcji pole „Otwiera czy zamyka”:
+  „Otwarcie” przy krótkiej sprzedaży i „Zamknięcie” przy odkupie. Kupno bez oznaczenia przy
+  otwartej krótkiej pozycji jest liczone jako zwykłe i trafia do „Wymaga uwagi”.
+- Kupno `C;O` zamyka krótką sprzedaż i otwiera zwykłą pozycję: reszta wchodzi do FIFO
+  z proporcjonalną częścią kosztu i prowizji. Gdy krótkiej sprzedaży nie ma w plikach, podziału
+  nie da się ustalić i import się zatrzymuje.
+- Odkup bez krótkiej sprzedaży w plikach jest pomijany i zgłaszany — brakuje starszego wyciągu.
+- Akcje dostarczone i sprzedane w tej samej chwili (spread, w którym rozliczono obie opcje) to
+  zwykła para kupna i sprzedaży.
+
+**Co trzeba sprawdzić samemu.**
+
+- **Opłaty za pożyczenie akcji i wypłacone równowartości dywidend** nie są wliczane do kosztów,
+  bo nie ma ich w wierszach transakcji. Bez nich dochód może być zawyżony. Równowartość dywidendy
+  potrącona w sekcji `Payment In Lieu Of Dividends` wygląda jak korekta: jeśli w tym samym roku
+  była dywidenda z tego papieru, może ją obniżyć. Kalkulator wymienia takie wiersze w „Wymaga
+  uwagi”.
+- **Giełdy poza Unią Europejską.** Art. 24 ust. 13 mówi o krótkiej sprzedaży na rynku
+  regulowanym i nie ma potwierdzenia, że obejmuje np. giełdy w USA. Kalkulator liczy je tak samo,
+  a w „Wymaga uwagi” wskazuje sprzedaże, których nie odkupiono w całości w tym samym roku — tylko
+  wtedy odpowiedź zmienia rok podatkowy.
+
 #### Wskazanie partii zamiast FIFO
 
 Art. 30b ust. 7 ustawy o PIT każe przyjąć, że zbyto papiery nabyte najwcześniej — ale tylko
@@ -215,18 +270,24 @@ są ustawa i orzeczenia.
 
 | Kod | Kraj | Stawka | | Kod | Kraj | Stawka |
 | --- | --- | --- | --- | --- | --- | --- |
-| AT | Austria | 15% | | JP | Japonia | 10% |
-| AU | Australia | 15% | | LU | Luksemburg | 15% |
-| BE | Belgia | 15% | | NL | Holandia | 15% |
-| CA | Kanada | 15% | | NO | Norwegia | 15% |
-| CH | Szwajcaria | 15% | | PL | Polska | 19% |
-| CZ | Czechy | 5% | | PT | Portugalia | 15% |
-| DE | Niemcy | 15% | | SE | Szwecja | 15% |
-| DK | Dania | 15% | | SG | Singapur | 10% |
-| ES | Hiszpania | 15% | | US | Stany Zjednoczone | 15% |
-| FI | Finlandia | 15% | | GB | Wielka Brytania | 0% |
-| FR | Francja | 15% | | HK | Hongkong | 10% |
-| IE | Irlandia | 0% | | IT | Włochy | 10% |
+| AT | Austria | 15% | | IT | Włochy | 10% |
+| AU | Australia | 15% | | JP | Japonia | 10% |
+| BE | Belgia | 10% | | LU | Luksemburg | 15% |
+| CA | Kanada | 15% | | NL | Holandia | 15% |
+| CH | Szwajcaria | 15% | | NO | Norwegia | 15% |
+| CZ | Czechy | 5% | | PL | Polska | 19% |
+| DE | Niemcy | 15% | | PT | Portugalia | 15% |
+| DK | Dania | 15% | | SE | Szwecja | 15% |
+| ES | Hiszpania | 15% | | SG | Singapur | 10% |
+| FI | Finlandia | 15% | | US | Stany Zjednoczone | 15% |
+| FR | Francja | 15% | | GB | Wielka Brytania | 10% |
+| IE | Irlandia | 15% | | | | |
+
+Tabela podaje stawkę dla osoby fizycznej z niewielkim pakietem akcji. Niższe stawki, które część
+umów przewiduje dla spółek ze znacznym udziałem (np. 0% w umowach z Irlandią, Wielką Brytanią
+i Belgią), jej nie dotyczą. Tabela **nie uwzględnia dat**: 10% dla Belgii obowiązuje od wypłat
+z 1.01.2019 (protokół z 14.04.2014, Dz.U. 2018 poz. 1094), wcześniej było to 15%. Hongkongu
+w tabeli nie ma, bo Polska nie zawarła z nim umowy o unikaniu podwójnego opodatkowania.
 
 **Zweryfikuj stawkę dla swojej sytuacji.** Umowy bywają renegocjowane, a właściwa stawka
 potrafi zależeć od rodzaju instrumentu i statusu podatnika. Tabela to punkt wyjścia,
@@ -278,7 +339,13 @@ zawsze. Prowizja **zakupu** jest przez to w koszcie nabycia. Prowizję i AutoFX 
 broker już potrącił z wpływu, dlatego kalkulator dolicza je z powrotem do przychodu
 (przychodem jest kwota należna, art. 17 ust. 1 pkt 6 lit. a) i jednocześnie ujmuje jako koszt
 uzyskania przychodu (art. 22, art. 23 ust. 1 pkt 38) po kursie z dnia sprzedaży. Dochód
-i podatek się nie zmieniają — zmienia się tylko rozbicie na pola przychodu i kosztów.
+i podatek się nie zmieniają — zmienia się tylko rozbicie na pola przychodu i kosztów. Wyjątkiem
+są opcje wystawione i krótka sprzedaż z przychodem po kursie odkupu: tam przychód i prowizja od
+sprzedaży mają różne kursy.
+
+Prowizja może być większa niż wpływ, np. przy opcji sprzedanej za 1,00 USD z prowizją 1,05 USD.
+Kwota rozliczona jest wtedy ujemna (-0,05 USD), ale przychodem nadal jest 1,00 USD, a kosztem
+zbycia 1,05 USD.
 
 Gdy plik nie podaje opłaty sprzedaży osobno (puste pole opłaty w DEGIRO, zlecenie sklejone
 z transz o niespójnych opłatach), przychód zostaje kwotą rozliczoną, a przypis w zakładce FIFO
@@ -296,16 +363,22 @@ zmiennoprzecinkowych**, więc grosze się nie gubią. Zasady:
 
 1. **Przeliczenie na złote** zaokrąglamy do groszy przy każdej transakcji — kurs NBP dotyczy
    konkretnej wypłaty czy transakcji, więc to naturalna granica zaokrąglenia.
-2. **Podatek 19% liczymy dokładnie** dla każdej pozycji i dywidendy i **sumujemy przed
+2. **Podatek od dywidend liczymy dokładnie** dla każdej wypłaty i **sumujemy przed
    zaokrągleniem**. PIT-38 deklaruje kwoty zbiorcze, a nie sumę zaokrąglonych kwot
    cząstkowych. Gdybyśmy zaokrąglali każdą wypłatę osobno, sto dywidend po 0,03 PLN dałoby
    1,00 PLN podatku zamiast prawidłowych 0,57 PLN.
-3. **Zaokrąglamy raz, od wartości dokładnej.** Kwota w groszach i kwota w pełnych złotych
-   powstają obie z tej samej dokładnej liczby — nie zaokrąglamy najpierw do groszy,
-   a potem do złotych. Skutek uboczny: przy dokładnym podatku 0,4997 PLN zobaczysz
-   „0,50 PLN” obok „0 PLN” w pełnych złotych. To celowe; podwójne zaokrąglenie potrafi
-   przesunąć deklarowaną kwotę o cały złoty.
-4. **Podział kosztu częściowo sprzedanego lota liczymy ułamkiem, nie liczbą dziesiętną.**
+   Kwota w groszach i kwota w pełnych złotych powstają obie z tej samej dokładnej sumy — nie
+   zaokrąglamy najpierw do groszy, a potem do złotych.
+3. **Podatek od akcji i opcji liczymy od podstawy w pełnych złotych**, tak jak formularz
+   (art. 63 § 1 Ordynacji podatkowej): dochód z całego roku zaokrąglamy do pełnych złotych
+   (pole 31), od tej kwoty liczymy 19% (pole 33, z groszami), a wynik zaokrąglamy do pełnych
+   złotych (pole 35). Dochód 1002,60 PLN daje podstawę 1003 PLN, podatek 190,57 PLN i 191 PLN
+   podatku należnego.
+4. **Podatek łącznie to suma pól już zaokrąglonych.** Pole 51 dodaje podatek od akcji (35)
+   i od dywidend (49), oba w pełnych złotych: 190,38 i 100,47 PLN dają 190 + 100 = 290 PLN,
+   a nie 291 PLN z zaokrąglenia sumy 290,85 PLN. Raport CSV podaje obie kwoty, tę z groszami
+   jako „przed zaokrągleniem”.
+5. **Podział kosztu częściowo sprzedanego lota liczymy ułamkiem, nie liczbą dziesiętną.**
    Udział „ile z tego lota” to `sprzedana ilość / ilość w locie` — na przykład 1/3, które
    nie ma skończonego rozwinięcia dziesiętnego. Kalkulator trzyma ten ułamek dokładnie
    (`Brick\Math\BigRational`) i zaokrągla **raz**, do liczby miejsc, jaką ma sama kwota.
@@ -315,7 +388,7 @@ zmiennoprzecinkowych**, więc grosze się nie gubią. Zasady:
 
 > **Założenie do zweryfikowania.** Broszura PIT-38 mówi o zaokrąglaniu kwot **wykazywanych
 > w zeznaniu** do pełnych złotych, ale nie rozstrzyga wprost, czy 19% liczy się od sumy,
-> czy od każdej wypłaty osobno. Przyjęliśmy podejście zbiorcze (pkt 2 i 3), bo formularz
+> czy od każdej wypłaty osobno. Przy dywidendach przyjęliśmy podejście zbiorcze (pkt 2), bo formularz
 > deklaruje agregaty. Przy dużej liczbie mikropłatności różnica bywa realna — jeśli Twój
 > doradca uzna inaczej, wartości cząstkowe w raporcie CSV pozwalają przeliczyć obie wersje.
 
@@ -324,6 +397,12 @@ zmiennoprzecinkowych**, więc grosze się nie gubią. Zasady:
 Ekran roboczy dobiera wersję i numery pól do roku. Wyświetlane wartości są opisane jako
 **wkład z zaimportowanych danych**, a nie kompletne zeznanie: straty z lat ubiegłych, inne
 PIT-8C, krypto i zagraniczny podatek od zysków kapitałowych pozostają „brak danych”.
+
+Pole „podatek zapłacony za granicą” przy dywidendach (48, a w latach 2021–2024 — 46) to kwota
+**do odliczenia** w wariancie wybranym w Ustawieniach, a nie cały podatek pobrany u źródła:
+formularz wymaga, żeby nie przekraczała polskiego podatku z pola 47 (45), a do zapłaty zostaje
+różnica tych dwóch pól. Kwota faktycznie pobrana jest w „Sumach” zakładki Dywidendy
+i w raporcie CSV.
 
 | Rok | Formularze | Źródło akcji | Suma / dochód-strata / podatek | Dywidendy | Podatek łącznie / PIT-ZG | PIT/ZG dochód / podatek |
 | --- | --- | --- | --- | --- | --- | --- |

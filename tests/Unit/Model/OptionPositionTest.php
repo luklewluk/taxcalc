@@ -81,14 +81,6 @@ final class OptionPositionTest extends TestCase
         self::assertNotSame(self::stockTrade()->id(), $option->id());
     }
 
-    public function testAStockCannotBeShort(): void
-    {
-        $this->expectException(InvalidRecordException::class);
-        $this->expectExceptionMessage('Krótka sprzedaż akcji');
-
-        self::position('100', '120', InstrumentKind::Stock, PositionDirection::Short);
-    }
-
     public function testAStockLegStillCannotBeZero(): void
     {
         $this->expectException(InvalidRecordException::class);
@@ -129,6 +121,45 @@ final class OptionPositionTest extends TestCase
         $this->expectException(InvalidRecordException::class);
 
         self::position('0', '99', InstrumentKind::Option, PositionDirection::Short, buyCommission: '0.50');
+    }
+
+    /**
+     * The sell leg is net of the fee, so it may be zero or below when the fee
+     * used the proceeds up. Without a fee that explains it, it is an error.
+     */
+    public function testASellLegMayBeZeroOrBelowOnlyWhenItsFeeExplainsIt(): void
+    {
+        $kinds = [
+            [InstrumentKind::Stock, PositionDirection::Long],
+            [InstrumentKind::Stock, PositionDirection::Short],
+            [InstrumentKind::Option, PositionDirection::Long],
+            [InstrumentKind::Option, PositionDirection::Short],
+        ];
+        foreach ($kinds as [$kind, $direction]) {
+            foreach (['-0.05', '0.00', '-1.05'] as $net) {
+                $position = self::position('50', $net, $kind, $direction, sellCommission: '1.05');
+                self::assertSame($net, (string) $position->sellAmount->value());
+                self::assertFalse($position->closedAtNothing());
+            }
+
+            foreach ([null, '0.00', '0.04'] as $fee) {
+                try {
+                    self::position('50', '-0.05', $kind, $direction, sellCommission: $fee);
+                    self::fail('A sale below zero was accepted with a fee of '.($fee ?? 'nothing'));
+                } catch (InvalidRecordException) {
+                    self::addToAssertionCount(1);
+                }
+            }
+        }
+    }
+
+    public function testOnlyAClosingLegOfZeroWithoutAFeeClosesAtNothing(): void
+    {
+        self::assertTrue(self::position('250', '0', InstrumentKind::Option, PositionDirection::Long)->closedAtNothing());
+        self::assertTrue(self::position('250', '0', InstrumentKind::Option, PositionDirection::Long, sellCommission: '0.00')->closedAtNothing());
+        self::assertTrue(self::position('0', '99', InstrumentKind::Option, PositionDirection::Short)->closedAtNothing());
+        self::assertFalse(self::position('250', '10', InstrumentKind::Option, PositionDirection::Long)->closedAtNothing());
+        self::assertFalse(self::stock()->closedAtNothing());
     }
 
     public function testAWrittenOptionClosesOnItsBuyLeg(): void
@@ -216,6 +247,7 @@ final class OptionPositionTest extends TestCase
         ?string $buyCommission = null,
         string $buyDate = '2025-11-03',
         string $sellDate = '2026-02-10',
+        ?string $sellCommission = null,
     ): ClosedPosition {
         return new ClosedPosition(
             'AAA 16JAN26 50 P',
@@ -228,6 +260,7 @@ final class OptionPositionTest extends TestCase
             Decimal::of('1'),
             'f.csv',
             buyCommission: null === $buyCommission ? null : Amount::of($buyCommission, 'USD'),
+            sellCommission: null === $sellCommission ? null : Amount::of($sellCommission, 'USD'),
             kind: $kind,
             direction: $direction,
         );

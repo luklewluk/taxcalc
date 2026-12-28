@@ -51,7 +51,9 @@ zawiera transakcje, dywidendy i podatek u źródła. Format jest rozpoznawany po
   transakcji: rozliczona gotówka to `Proceeds + Comm/Fee`, a prowizja jest znana osobno, więc
   przy sprzedaży przychód i koszty zbycia są rozdzielane jak dla DEGIRO. Czas wykonania
   (`Date/Time`, z sekundami) ustala kolejność FIFO; kupno i sprzedaż jednej kolejki z tym
-  samym czasem przerywają import.
+  samym czasem przerywają import. Kody `O` i `C` przy akcjach służą tylko do rozpoznania
+  [krótkiej sprzedaży i jej odkupu](metodyka.md#krótka-sprzedaż-akcji), które są rozliczane jako
+  osobna pozycja.
 - **ISIN i giełda** pochodzą z sekcji `Financial Instrument Information` na końcu pliku.
   Kolejka FIFO to `ISIN@WALUTA` (przeżywa zmianę tickera między rocznymi wyciągami), a kraj
   jest proponowany z giełdy notowania (`Listing Exch`, np. `NASDAQ` → US, `LSEETF` → GB);
@@ -100,7 +102,11 @@ Jako kwota używana jest kolumna **`Total`** („Razem”) wraz z jej walutą �
 która faktycznie wyszła z rachunku lub na niego weszła, więc zawiera opłatę transakcyjną
 (kolumny `Transaction and/or third party costs` nie doliczamy powtórnie).
 Dodatnia `Quantity` to zakup i wymaga ujemnego `Total`, ujemna — sprzedaży i dodatniego
-`Total`. Niezgodność znaku jest **błędem**, nie jest „naprawiana”.
+`Total`. Niezgodność znaku jest **błędem**, nie jest „naprawiana”. Jedyny wyjątek w obu
+formatach to drobna sprzedaż, której wpływ pochłonęła prowizja (np. opcja sprzedana za 1,00 USD
+przy prowizji 1,05 USD): kwota rozliczona wynosi wtedy zero lub mniej i zachowuje swój znak.
+W pliku DEGIRO taki wiersz jest przyjmowany tylko wtedy, gdy po dodaniu opłat wychodzi kwota
+dodatnia.
 
 Jeżeli eksport zawiera jawne kolumny prowizji i AutoFX, wartości są zachowywane osobno
 ze ścisłą kontrolą waluty. Puste pole oznacza brak danych, a jawne zero pozostaje zerem.

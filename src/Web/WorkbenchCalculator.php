@@ -7,13 +7,14 @@ namespace App\Web;
 use App\Exception\InvalidRecordException;
 use App\Fifo\FifoMatch;
 use App\Fifo\FifoMatcher;
-use App\Fifo\FifoViolationKind;
 use App\Fifo\InstrumentDetails;
 use App\Fifo\LotAssignments;
+use App\Fifo\PositionDirection;
 use App\Fifo\UnmatchedSell;
 use App\Fifo\Trade;
 use App\Import\Degiro\ExchangeCountry;
 use App\Model\ClosedPosition;
+use App\Model\ShortSaleRate;
 use App\Settlement\SettlementCycle;
 use App\Settlement\SettlementDateResolver;
 use DateTimeImmutable;
@@ -34,12 +35,14 @@ final readonly class WorkbenchCalculator
         array $trades,
         LotAssignments $assignments = new LotAssignments(),
         SettlementCycle $cycle = SettlementCycle::TradeDate,
+        ShortSaleRate $shortSaleRate = ShortSaleRate::Sale,
     ): SettlementResult {
         $fifo = $this->fifoMatcher->match($trades, $assignments);
         $positions = [];
         $matchPositions = [];
         $errors = [];
         $diagnostics = [];
+        $shortSales = [];
 
         foreach ($fifo->matches as $index => $match) {
             $instrument = $match->instrument();
@@ -69,6 +72,17 @@ final readonly class WorkbenchCalculator
                     $country,
                     self::source($match->buySource, $match->sellSource),
                 ), $match, $cycle);
+                if ($position->isShortSale()) {
+                    $position = $position->withShortSaleRate($shortSaleRate);
+                    $shortSales[] = new ShortSale(
+                        $match->sellTradeId,
+                        $match->symbol,
+                        $position->openDate()->format('Y-m-d'),
+                        self::market($match->sellInstrument, $country),
+                        $position->openYear(),
+                        $position->taxYear(),
+                    );
+                }
                 $positions[] = $position;
                 $matchPositions[$index] = $position;
             } catch (InvalidRecordException $e) {
@@ -76,6 +90,16 @@ final readonly class WorkbenchCalculator
                 $errors[] = $message;
                 $diagnostics[] = Diagnostic::blocking('fifo.invalid_match', $message, 'transactions', $match->sellTradeId ?: null);
             }
+        }
+
+        foreach ($fifo->openPositions as $open) {
+            if (PositionDirection::Short !== $open->direction || $open->trade->isOption()) {
+                continue;
+            }
+            $trade = $open->trade;
+            $market = self::market($trade->instrument, $trade->instrument->countryCode ?? '');
+            $opened = $this->settlementDates->settle($trade->date, $market, $trade->kind, $cycle) ?? $trade->date;
+            $shortSales[] = new ShortSale($trade->id(), $trade->symbol, $trade->date->format('Y-m-d'), $market, (int) $opened->format('Y'), null);
         }
 
         // A sale (or an option close) with nothing to match is left out of the
@@ -93,7 +117,7 @@ final readonly class WorkbenchCalculator
 
         foreach ($fifo->violations as $violation) {
             $code = 'fifo.'.$violation->kind->value;
-            if (FifoViolationKind::UnmatchedClose === $violation->kind) {
+            if ($violation->kind->isReview()) {
                 $diagnostics[] = Diagnostic::review($code, $violation->describe(), 'transactions', $violation->tradeId ?: null);
 
                 continue;
@@ -122,6 +146,7 @@ final readonly class WorkbenchCalculator
             $fifo->openPositions,
             $fifo->unmatchedSells,
             $fifo->violations,
+            $shortSales,
         );
     }
 
@@ -148,8 +173,8 @@ final readonly class WorkbenchCalculator
         };
 
         return $position->withSettlement(
-            $leg($position->buyDate, $match->buyInstrument, $position->buyAmount->isZero()),
-            $leg($position->sellDate, $match->sellInstrument, $position->sellAmount->isZero()),
+            $leg($position->buyDate, $match->buyInstrument, $position->isShort() && $position->closedAtNothing()),
+            $leg($position->sellDate, $match->sellInstrument, !$position->isShort() && $position->closedAtNothing()),
         );
     }
 

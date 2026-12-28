@@ -409,6 +409,32 @@ final class DegiroTransactionsImporterTest extends TestCase
         self::assertStringContainsString('ręcznie', $errors);
     }
 
+    public function testASaleWhoseFeeExceedsItsProceedsKeepsTheSignOfTheTotal(): void
+    {
+        foreach (['-0.50' => '1.50', '0.00' => '2.00'] as $total => $value) {
+            $result = self::import([
+                '15-03-2025,09:15,ALFA CORP,US000ALFA001,NDQ,XNAS,1,5.00,EUR,-5.00,EUR,-2.00,EUR,-7.00,EUR,aaa-111',
+                sprintf('20-09-2025,14:30,ALFA CORP,US000ALFA001,NDQ,XNAS,-1,%1$s,EUR,%1$s,EUR,-2.00,EUR,%2$s,EUR,bbb-222', $value, $total),
+            ]);
+
+            self::assertSame([], $result->errors());
+            self::assertSame($total, (string) $result->positions[0]->sellAmount->value());
+            self::assertSame('2.00', (string) $result->positions[0]->sellCommission?->value());
+        }
+    }
+
+    public function testASaleBelowZeroThatNoFeeExplainsIsStillFatal(): void
+    {
+        foreach (['', '-0.50'] as $fee) {
+            $result = self::import([
+                '15-03-2025,09:15,ALFA CORP,US000ALFA001,NDQ,XNAS,1,5.00,EUR,-5.00,EUR,-2.00,EUR,-7.00,EUR,aaa-111',
+                sprintf('20-09-2025,14:30,ALFA CORP,US000ALFA001,NDQ,XNAS,-1,1.50,EUR,1.50,EUR,%s,EUR,-0.50,EUR,bbb-222', $fee),
+            ]);
+
+            self::assertStringContainsString('Niezgodny znak kwoty', implode(' ', $result->errors()));
+        }
+    }
+
     public function testACompleteNeutralProductRenameIsRemovedBeforeFifo(): void
     {
         $result = self::import([
