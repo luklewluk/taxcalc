@@ -7,7 +7,6 @@ namespace App\Web;
 use App\Exception\InvalidRecordException;
 use App\Fifo\FifoMatch;
 use App\Fifo\FifoMatcher;
-use App\Fifo\FifoViolationKind;
 use App\Fifo\InstrumentDetails;
 use App\Fifo\LotAssignments;
 use App\Fifo\UnmatchedSell;
@@ -93,7 +92,7 @@ final readonly class WorkbenchCalculator
 
         foreach ($fifo->violations as $violation) {
             $code = 'fifo.'.$violation->kind->value;
-            if (FifoViolationKind::UnmatchedClose === $violation->kind) {
+            if ($violation->kind->isReview()) {
                 $diagnostics[] = Diagnostic::review($code, $violation->describe(), 'transactions', $violation->tradeId ?: null);
 
                 continue;

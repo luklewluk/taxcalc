@@ -51,7 +51,8 @@ zawiera transakcje, dywidendy i podatek u źródła. Format jest rozpoznawany po
   transakcji: rozliczona gotówka to `Proceeds + Comm/Fee`, a prowizja jest znana osobno, więc
   przy sprzedaży przychód i koszty zbycia są rozdzielane jak dla DEGIRO. Czas wykonania
   (`Date/Time`, z sekundami) ustala kolejność FIFO; kupno i sprzedaż jednej kolejki z tym
-  samym czasem przerywają import.
+  samym czasem przerywają import. Kody `O` i `C` przy akcjach służą tylko do rozpoznania
+  [krótkiej sprzedaży i jej odkupu](metodyka.md#krótka-sprzedaż-akcji).
 - **ISIN i giełda** pochodzą z sekcji `Financial Instrument Information` na końcu pliku.
   Kolejka FIFO to `ISIN@WALUTA` (przeżywa zmianę tickera między rocznymi wyciągami), a kraj
   jest proponowany z giełdy notowania (`Listing Exch`, np. `NASDAQ` → US, `LSEETF` → GB);

@@ -72,7 +72,11 @@ final readonly class Trade
         /** Optional explicit FIFO pool key when the display symbol is ambiguous. */
         public string $fifoPool = '',
         public InstrumentKind $kind = InstrumentKind::Stock,
-        /** Required for an option, ignored for a stock; see {@see PositionEffect}. */
+        /**
+         * Required for an option. For a stock only what the broker declared, or
+         * null: a sale that opens is a short sale, a buy that closes covers one.
+         * Never part of a stock's {@see id()}.
+         */
         public ?PositionEffect $effect = null,
     ) {
     }
@@ -100,6 +104,17 @@ final readonly class Trade
     public function settledCash(): Amount
     {
         return $this->isBuy() ? $this->grossAmount->abs() : $this->grossAmount;
+    }
+
+    /** The same trade without the broker's open / close code. A stock keeps its {@see id()}. */
+    public function withoutEffect(): self
+    {
+        return new self(
+            $this->symbol, $this->date, $this->quantity, $this->grossAmount, $this->externalId,
+            $this->source, $this->instrument, $this->fillOrdinal, $this->externalIdReported, $this->unitPrice,
+            $this->executionVenue, $this->broker, $this->commission, $this->autoFx, $this->stableId,
+            $this->fifoPool, $this->kind,
+        );
     }
 
     /**

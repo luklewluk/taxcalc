@@ -16,6 +16,10 @@ use App\Money\Decimal;
  * consumed, its cost is prorated; the final slice of a lot always receives the
  * exact remaining balance so prorated parts sum back to the lot total.
  *
+ * Short sales of shares are not settled. The broker's code ({@see PositionEffect})
+ * marks both sides, and both stay out of the queue as review findings: a cover
+ * kept as a lot would become the cost of a later sale.
+ *
  * Buy lots are never filtered by year: an opening trade from an earlier tax
  * year stays available to match a sale in the year being settled.
  *
@@ -370,12 +374,16 @@ final class FifoMatcher
         /** @var array<string, true> $buys buy ids of this queue */
         $buys = [];
         foreach ($trades as $trade) {
-            if ($trade->isBuy()) {
+            // A buy that only covers a short sale is no lot.
+            if ($trade->isBuy() && PositionEffect::Close !== $trade->effect) {
                 $buys[$trade->id()] = true;
             }
         }
         /** @var array<string, OpenLot> $lotsById the buys seen so far */
         $lotsById = [];
+        // Shares sold short in this queue and not covered yet; it only says how
+        // to split a buy that covers and opens.
+        $short = Decimal::zero();
 
         // Counted per symbol, not per run: the ordinal only has to separate two
         // otherwise identical matches of *this* queue. Numbering across symbols
@@ -390,9 +398,30 @@ final class FifoMatcher
             }
 
             if ($trade->isBuy()) {
+                $covered = match ($trade->effect) {
+                    PositionEffect::Close => $trade->quantity,
+                    PositionEffect::CloseThenOpen => $short->min($trade->quantity),
+                    default => Decimal::zero(),
+                };
+                if (PositionEffect::CloseThenOpen === $trade->effect && !$covered->isPositive()) {
+                    $violations[] = self::violation(FifoViolationKind::StockShortOpeningMissing, $trade, $trade->quantity);
+
+                    continue;
+                }
+
                 $lot = new OpenLot($trade);
-                $openLots[] = $lot;
-                $lotsById[$trade->id()] ??= $lot;
+                if ($covered->isPositive()) {
+                    $violations[] = self::violation(FifoViolationKind::StockShortCover, $trade, $covered);
+                    $short = $short->minus($short->min($covered));
+                    // The covered part leaves with its share of cost and fees.
+                    $lot->take($covered);
+                    $lot->takeFees($covered, $trade->quantity);
+                }
+
+                if ($lot->remainingQuantity->isPositive()) {
+                    $openLots[] = $lot;
+                    $lotsById[$trade->id()] ??= $lot;
+                }
 
                 continue;
             }
@@ -443,7 +472,23 @@ final class FifoMatcher
                 $matches[] = $this->consume($lot, $lot->remainingQuantity->min($sale->quantityLeft), $sale, ++$sequence, LotMethod::Fifo);
             }
 
-            if ($sale->quantityLeft->isPositive()) {
+            if (!$sale->quantityLeft->isPositive()) {
+                continue;
+            }
+
+            // Only the broker's code tells a short sale from a purchase missing
+            // in an earlier statement; the order of rows never does. A `C;O`
+            // sale that found no lot at all lacks that purchase, so how much of
+            // it went short is unknown.
+            $wentShort = match ($trade->effect) {
+                PositionEffect::Open => true,
+                PositionEffect::CloseThenOpen => $sale->quantityLeft->compareTo($sale->quantityTotal) < 0,
+                default => false,
+            };
+            if ($wentShort) {
+                $short = $short->plus($sale->quantityLeft);
+                $violations[] = self::violation(FifoViolationKind::StockShortSale, $trade, $sale->quantityLeft);
+            } else {
                 $unmatched[] = new UnmatchedSell($trade->symbol, $trade->date, $sale->quantityLeft, $trade->id());
             }
         }

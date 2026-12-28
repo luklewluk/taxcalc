@@ -9,7 +9,6 @@ use App\Exception\InvalidDateException;
 use App\Exception\InvalidNumberException;
 use App\Exception\InvalidRecordException;
 use App\Fifo\FifoMatcher;
-use App\Fifo\FifoViolationKind;
 use App\Fifo\InstrumentDetails;
 use App\Fifo\InstrumentKind;
 use App\Fifo\PositionEffect;
@@ -234,10 +233,10 @@ final class IbkrActivityStatementImporter implements TradeSourceImporterInterfac
                 $fee = NumberParser::parseOrZero($row->get('comm/fee'));
                 $instrument = $instruments[$symbol] ?? null;
                 $delivery = [] !== array_intersect(self::DELIVERY_CODES, $codes);
-                $effect = null;
+                $effect = self::effect($codes);
 
                 if ($isOption) {
-                    $effect = self::optionEffect($symbol, $date, $codes);
+                    $effect ??= throw self::missingEffect($symbol, $date);
                     $underlying = ($instrument['underlying'] ?? '') ?: (string) strtok($symbol, ' ');
                     $closesAtNothing = self::assertOptionCash($symbol, $date, $codes, $effect, $proceeds, $fee);
 
@@ -497,7 +496,7 @@ final class IbkrActivityStatementImporter implements TradeSourceImporterInterfac
         }
 
         // A sale or an option close with nothing to match has no cost basis or
-        // premium: it is left out of the result and reported - never silently -
+        // premium, and a short sale of shares is not settled: it is left out of the result and reported - never silently -
         // so the rest of the statement stays usable while the user adds the
         // earlier one.
         foreach ($fifo->unmatchedSells as $unmatched) {
@@ -507,7 +506,7 @@ final class IbkrActivityStatementImporter implements TradeSourceImporterInterfac
         }
 
         foreach ($fifo->violations as $violation) {
-            $messages[] = FifoViolationKind::UnmatchedClose === $violation->kind
+            $messages[] = $violation->kind->isReview()
                 ? ImportMessage::review('Import', $violation->describe())
                     ->forTab('transactions')
                     ->withCode('fifo.'.$violation->kind->value)
@@ -922,12 +921,13 @@ final class IbkrActivityStatementImporter implements TradeSourceImporterInterfac
     }
 
     /**
-     * IBKR says on every option row whether it opens (`O`) or closes (`C`) a
-     * position; one order can do both (`C;O`).
+     * IBKR says whether a row opens (`O`) or closes (`C`) a position; one order
+     * can do both (`C;O`). An option row without a code cannot be settled. For a
+     * stock the code only marks a short sale and its cover, so it may be absent.
      *
      * @param list<string> $codes
      */
-    private static function optionEffect(string $symbol, DateTimeImmutable $date, array $codes): PositionEffect
+    private static function effect(array $codes): ?PositionEffect
     {
         $opens = in_array('O', $codes, true);
         $closes = in_array('C', $codes, true);
@@ -936,13 +936,18 @@ final class IbkrActivityStatementImporter implements TradeSourceImporterInterfac
             $opens && $closes => PositionEffect::CloseThenOpen,
             $opens => PositionEffect::Open,
             $closes => PositionEffect::Close,
-            default => throw new InvalidRecordException(sprintf(
-                'Transakcja opcją %s z dnia %s nie ma kodu otwarcia (O) ani zamknięcia (C), więc nie wiadomo, '
-                .'czy otwiera, czy zamyka pozycję. Rozlicz ją ręcznie.',
-                $symbol,
-                $date->format('Y-m-d'),
-            )),
+            default => null,
         };
+    }
+
+    private static function missingEffect(string $symbol, DateTimeImmutable $date): InvalidRecordException
+    {
+        return new InvalidRecordException(sprintf(
+            'Transakcja opcją %s z dnia %s nie ma kodu otwarcia (O) ani zamknięcia (C), więc nie wiadomo, '
+            .'czy otwiera, czy zamyka pozycję. Rozlicz ją ręcznie.',
+            $symbol,
+            $date->format('Y-m-d'),
+        ));
     }
 
     /**
@@ -1268,6 +1273,12 @@ final class IbkrActivityStatementImporter implements TradeSourceImporterInterfac
                 ...array_filter($indexes, static fn (int $i): bool => !$trades[$i]->isBuy()),
             ];
             $moved = array_map(static fn (int $i): Trade => $trades[$i], $ordered);
+            // With shares in put before shares out, a buy cannot cover the short
+            // that a sale of the same instant opened (`A;O` and `C;Ex`, a spread
+            // with both legs in the money): the two settle as one pair.
+            if ([] !== array_filter($moved, static fn (Trade $trade): bool => $trade->isSell())) {
+                $moved = array_map(static fn (Trade $trade): Trade => $trade->isBuy() ? $trade->withoutEffect() : $trade, $moved);
+            }
             foreach ($indexes as $position => $slot) {
                 $trades[$slot] = $moved[$position];
             }

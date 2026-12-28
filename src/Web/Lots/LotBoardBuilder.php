@@ -112,7 +112,10 @@ final readonly class LotBoardBuilder
                     }
                     $problems = array_values(array_unique($problems));
 
-                    $editable = !$group->isOption && !$group->mixedKinds && $ledger->fifoAvailable && $fieldValid
+                    // A sale that went short took every lot there was, so no
+                    // choice is left - only one already made can be undone.
+                    $short = null !== $entry->detail?->shortQuantity;
+                    $editable = (!$short || $specific) && !$group->isOption && !$group->mixedKinds && $ledger->fifoAvailable && $fieldValid
                         && isset($valid[$entry->id]) && $valid[$entry->id]->isSell();
                     $unmatched = $entry->detail?->unmatchedQuantity;
 
@@ -126,6 +129,7 @@ final readonly class LotBoardBuilder
                         $unmatched,
                         $problems,
                         $editable,
+                        $short && [] === $links && !$specific,
                     );
 
                     $hasSpecific = $hasSpecific || $specific;
@@ -234,19 +238,24 @@ final readonly class LotBoardBuilder
     }
 
     /**
-     * Which pane a row belongs to. A stock buy opens and a stock sale closes; an
-     * option says so itself, and a close-then-open is both.
+     * Which pane a row belongs to. A stock buy opens and a stock sale closes,
+     * except that a buy covering a short sale is no lot; an option says so
+     * itself, and a close-then-open is both.
      *
      * @return array{bool, bool}
      */
     private static function sides(LedgerEntry $entry): array
     {
         $side = strtoupper($entry->row['side'] ?? '');
+        $effect = $entry->row['effect'] ?? '';
         if (!$entry->isOption) {
-            return ['BUY' === $side, 'SELL' === $side];
+            return [
+                'BUY' === $side && 'close' !== $effect,
+                'SELL' === $side || in_array($effect, ['close', 'close_open'], true),
+            ];
         }
 
-        return match ($entry->row['effect'] ?? '') {
+        return match ($effect) {
             'open' => [true, false],
             'close' => [false, true],
             'close_open' => [true, true],

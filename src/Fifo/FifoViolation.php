@@ -8,9 +8,9 @@ use App\Money\Decimal;
 use DateTimeImmutable;
 
 /**
- * One option trade that could not be matched. Reported, never thrown - like
- * {@see UnmatchedSell}, the importer or the workbench turns it into a blocking
- * message.
+ * One trade that could not be matched. Reported, never thrown - like
+ * {@see UnmatchedSell}, the importer or the workbench turns it into a message,
+ * a blocking one unless {@see FifoViolationKind::isReview()}.
  */
 final readonly class FifoViolation
 {
@@ -59,6 +59,30 @@ final readonly class FifoViolation
                 $this->symbol,
                 $day,
             ),
+            FifoViolationKind::StockShortSale => sprintf(
+                'Krótka sprzedaż %s z dnia %s (%s szt.) nie jest rozliczana, więc została pominięta '
+                .'- tak samo jak jej odkup. Rozlicz ją samodzielnie: przychód i koszt krótkiej sprzedaży '
+                .'też wykazuje się w PIT-38.',
+                $this->symbol,
+                $day,
+                (string) $this->quantity,
+            ),
+            FifoViolationKind::StockShortCover => sprintf(
+                'Kupno %s z dnia %s (%s szt.) to według brokera odkup krótkiej sprzedaży, której kalkulator '
+                .'nie rozlicza. Zostało pominięte i nie jest kosztem żadnej innej sprzedaży - uwzględnij je, '
+                .'rozliczając krótką sprzedaż samodzielnie.',
+                $this->symbol,
+                $day,
+                (string) $this->quantity,
+            ),
+            FifoViolationKind::StockShortOpeningMissing => sprintf(
+                'Kupno %s z dnia %s (%s szt.) zamyka krótką sprzedaż i otwiera nową pozycję, ale tej krótkiej '
+                .'sprzedaży nie ma w wgranych plikach, więc nie wiadomo, ile sztuk było odkupem. Wgraj razem '
+                .'także wyciąg z roku krótkiej sprzedaży.',
+                $this->symbol,
+                $day,
+                (string) $this->quantity,
+            ),
             FifoViolationKind::LotMissing => sprintf(
                 'Sprzedaż %s z dnia %s wskazuje partię, której nie ma wśród transakcji (usunięta?). %s',
                 $this->symbol,
@@ -66,7 +90,7 @@ final readonly class FifoViolation
                 self::LOT_FIX,
             ),
             FifoViolationKind::LotNotEligible => sprintf(
-                'Sprzedaż %s z dnia %s wskazuje partię innego instrumentu, brokera albo waluty. %s',
+                'Sprzedaż %s z dnia %s wskazuje partię innego instrumentu, brokera albo waluty, albo odkup krótkiej sprzedaży. %s',
                 $this->symbol,
                 $day,
                 self::LOT_FIX,

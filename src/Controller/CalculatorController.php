@@ -116,9 +116,12 @@ final class CalculatorController extends AbstractController
 {
     /**
      * Import findings that {@see WorkbenchCalculator::settle()} reports again on
-     * every post (a sale or an option close an earlier statement would cover).
+     * every post (a sale or an option close an earlier statement would cover, a
+     * short sale of shares and its cover).
      */
-    private const array WORKBENCH_RAISED_IMPORT_CODES = ['fifo.unmatched_sell', 'fifo.option_unmatched_close'];
+    private const array WORKBENCH_RAISED_IMPORT_CODES = [
+        'fifo.unmatched_sell', 'fifo.option_unmatched_close', 'fifo.stock_short_sale', 'fifo.stock_short_cover',
+    ];
 
     private const string CSRF_TOKEN_ID = 'kalkulator';
 

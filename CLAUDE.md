@@ -343,7 +343,8 @@ Ten modules under `src/`, ordered from the inside out:
   recalculation, linked to the row, and the controller drops the import's copy so it is listed
   once. It does not block the result: the user decided they want every other figure while
   they add the missing year. An option close with nothing to close (`UnmatchedClose`) is
-  treated the same; the other FIFO violations contradict the data and still block.
+  treated the same, and so are the two sides of a short sale; the other FIFO violations
+  contradict the data and still block.
 - **Options settle when the position closes, never when it opens.** Art. 17 ust. 1 pkt 10 and
   ust. 1b, art. 23 ust. 1 pkt 38a; KIS 0113-KDIPT2-3.4011.645.2025.3.KKA of 2025-11-07 - no
   "premium on receipt" setting. Przychód is always the sell leg and koszt the buy leg; for a
@@ -354,13 +355,23 @@ Ten modules under `src/`, ordered from the inside out:
 - **Only an option's closing leg may be nothing, and then without a fee.** Expiry (`Ep`) and
   assignment/exercise with physical delivery close at nothing (`ClosedPosition::closedAtNothing()`
   - ask that, never `isZero()`: a sale that nets zero after its fee is an ordinary trade, with a
-  settlement day). A stock is never short - an excess stock sell stays an `UnmatchedSell`.
+  settlement day). A `ClosedPosition` in a stock is never short.
 - **A sale's settled cash may be zero or below, when its fee explains it.** The minimum commission
   can exceed what a cheap option brings (1.00 - 1.05). `Trade::$grossAmount` then keeps its sign -
   read it through `settledCash()`, never `abs()`, which would raise the przychód by twice the
   shortfall. What has to be positive is the cash with the fees back: checked per row by the
   importers and `RowFormMapper`, and per slice (zero allowed, rounding) by `ClosedPosition`.
   `FifoMatcher::netOfSlice()` keeps each slice of such a sale between zero and what is left.
+- **A short sale of shares leaves with its cover, and only the broker's code names either.** It is
+  not settled. `matchSymbol()` keeps both sides out of the queue as review findings
+  (`StockShortSale`, `StockShortCover`) - a cover kept as a lot became the cost of the next sale.
+  A buy coded `C` is a cover, `C;O` a cover plus a lot with the rest (without its short sale in
+  the files: fatal, nothing says how to split it); what a sale coded `O` leaves uncovered is a
+  short, and so is that of a `C;O` which did close some lot. Every other uncovered sale stays an
+  `UnmatchedSell`: row order never decides, a missing earlier statement looks the same.
+  `Trade::$effect` is optional for a stock, round-trips in the existing form field and stays out
+  of `Trade::id()`. `deliveriesInBeforeOut()` drops it from buys delivered in the same instant as
+  a sale, because there the buy is put first. `FifoViolationKind::isReview()` decides what blocks.
 - **An option trade declares whether it opens or closes.** IBKR's `O`/`C` codes become
   `Trade::$effect` (`C;O` = close then open with the rest); the form requires it for `OPT`.
   Inferring it from row order would let a buy-to-close whose writing sale was not uploaded

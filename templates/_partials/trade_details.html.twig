@@ -9,7 +9,7 @@
         <div><dt>Rodzaj</dt><dd>{{ is_option ? 'opcja' : 'akcje / ETF' }}</dd></div>
         <div><dt>Kraj</dt><dd>{{ row.country ?: 'brak' }}{% if row.exchange %} <span class="cell-note">giełda {{ row.exchange }}</span>{% endif %}</dd></div>
         <div><dt>Data i czas</dt><dd>{{ row.date ?: '—' }}{% if row.time and row.time != '00:00:00' %} {{ row.time }}{% endif %}</dd></div>
-        <div><dt>Kierunek</dt><dd>{{ side_label }}{% if is_option and effect_labels[row.effect] is defined %} · {{ effect_labels[row.effect] }}{% endif %}</dd></div>
+        <div><dt>Kierunek</dt><dd>{{ side_label }}{% if effect_labels[row.effect] is defined %} · {{ effect_labels[row.effect] }}{% endif %}</dd></div>
         <div><dt>Liczba</dt><dd>{{ row.quantity ?: '—' }}</dd></div>
         <div><dt>Cena wykonania</dt><dd>{{ row.unit_price ? (row.unit_price|money_text) ~ ' ' ~ row.price_currency : '—' }}</dd></div>
         <div><dt>Total (kwota rozliczona)</dt><dd>{{ row.total != '' ? (row.total|money_text) ~ ' ' ~ row.currency : '—' }}</dd></div>

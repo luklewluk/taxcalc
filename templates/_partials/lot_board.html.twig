@@ -83,7 +83,7 @@
                                     <span class="lot__label">{{ close.label }}</span>
                                     <span class="lot__date">{{ close.row.date ?? '' }}</span>
                                     <span class="lot__qty">{{ close.quantity ?? close.row.quantity ?? '' }} {{ unit }}</span>
-                                    {% if not queue.isOption %}
+                                    {% if not queue.isOption and not close.shortOnly %}
                                         <span class="lot-method lot-method--{{ close.specific ? 'specific' : 'fifo' }}">{{ close.specific ? 'wskazane' : 'FIFO' }}</span>
                                     {% endif %}
                                     <a class="lot__trade" href="#row-{{ close.tradeId }}">transakcja</a>

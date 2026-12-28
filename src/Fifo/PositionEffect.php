@@ -7,8 +7,9 @@ namespace App\Fifo;
 use App\Exception\InvalidRecordException;
 
 /**
- * Whether an option trade opens or closes a position, as the broker declared
- * it (IBKR codes `O` / `C`).
+ * Whether a trade opens or closes a position, as the broker declared it (IBKR
+ * codes `O` / `C`). An option has to say; for a stock it is optional and only
+ * tells a short sale and its cover from an ordinary sale and purchase.
  *
  * Declared rather than inferred on purpose: a buy-to-close whose writing sale
  * sits in a statement that was not uploaded would otherwise open a long lot and
@@ -32,7 +33,7 @@ enum PositionEffect: string
         }
 
         return self::tryFrom($value) ?? throw new InvalidRecordException(sprintf(
-            'Nieznany rodzaj transakcji opcyjnej "%s" - dozwolone: otwarcie, zamknięcie, zamknięcie i otwarcie.',
+            'Nieznany rodzaj transakcji "%s" - dozwolone: otwarcie, zamknięcie, zamknięcie i otwarcie.',
             $value,
         ));
     }

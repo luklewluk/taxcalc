@@ -244,6 +244,7 @@ final readonly class TradeLedgerBuilder
         }
 
         $unmatched = null;
+        $short = null;
         $notices = [];
         foreach ($settlement->unmatchedSells as $sell) {
             if ($sell->tradeId === $id) {
@@ -257,6 +258,9 @@ final readonly class TradeLedgerBuilder
             }
             if (FifoViolationKind::UnmatchedClose === $violation->kind) {
                 $unmatched = null === $unmatched ? $violation->quantity : $unmatched->plus($violation->quantity);
+            }
+            if (in_array($violation->kind, [FifoViolationKind::StockShortSale, FifoViolationKind::StockShortCover], true)) {
+                $short = $violation->quantity;
             }
             $notices[] = $violation->describe();
         }
@@ -284,6 +288,7 @@ final readonly class TradeLedgerBuilder
             $open,
             $direction,
             $unmatched,
+            $short,
             $notices,
             $taxYear,
             $income,

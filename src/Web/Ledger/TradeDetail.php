@@ -31,6 +31,8 @@ final readonly class TradeDetail
         public ?Decimal $openQuantity,
         public ?PositionDirection $openDirection,
         public ?Decimal $unmatchedQuantity,
+        /** Shares this trade sold short or bought back - left out of the settlement. */
+        public ?Decimal $shortQuantity,
         public array $notices,
         public ?int $taxYear,
         /** `null` while any closed lot has no PLN figures. */
@@ -42,6 +44,6 @@ final readonly class TradeDetail
     public function isEmpty(): bool
     {
         return [] === $this->closes && [] === $this->closedBy && null === $this->openQuantity
-            && null === $this->unmatchedQuantity && [] === $this->notices;
+            && null === $this->unmatchedQuantity && null === $this->shortQuantity && [] === $this->notices;
     }
 }

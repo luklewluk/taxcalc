@@ -92,6 +92,24 @@ niepełnym zbiorze danych podczas awarii NBP lub przy nieobsługiwanej walucie.
   pozostaje w audycie FIFO z ostrzeżeniem. Dywidendy nie tworzą PIT/ZG ani nie zwiększają
   liczby załączników.
 
+#### Krótka sprzedaż akcji
+
+Kalkulator jej nie rozlicza, a w PIT-38 trzeba ją wykazać — dolicz ją samodzielnie.
+
+- **Pomijane są obie strony:** sprzedaż, która otworzyła krótką pozycję, i jej odkup. Odkup
+  pozostawiony w kolejce FIFO stałby się kosztem kolejnej zwykłej sprzedaży. Obie transakcje są
+  wymienione w „Wymaga uwagi”.
+- **Decyduje kod brokera** (`O` — otwarcie, `C` — zamknięcie w Activity Statement), nigdy
+  kolejność wierszy. Sprzedaż bez pokrycia, której broker nie oznaczył jako otwarcia, jest
+  traktowana jak sprzedaż, do której brakuje starszego wyciągu.
+- Kupno `C;O` zamyka krótką sprzedaż i otwiera zwykłą pozycję: do FIFO wchodzi tylko reszta,
+  z proporcjonalną częścią kosztu i prowizji. Gdy krótkiej sprzedaży nie ma w plikach, podziału
+  nie da się ustalić i import się zatrzymuje.
+- Akcje dostarczone i sprzedane w tej samej chwili (spread, w którym rozliczono obie opcje) to
+  zwykła para kupna i sprzedaży, bez względu na kody.
+- DEGIRO nie podaje takich kodów. Usuń wtedy krótką sprzedaż razem z odkupem albo ustaw
+  w edycji transakcji pole „Otwiera czy zamyka”.
+
 #### Wskazanie partii zamiast FIFO
 
 Art. 30b ust. 7 ustawy o PIT każe przyjąć, że zbyto papiery nabyte najwcześniej — ale tylko

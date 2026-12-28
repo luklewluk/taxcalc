@@ -81,13 +81,22 @@ final class OptionRowsTest extends TestCase
         self::assertNull($result->trades[0]->effect);
     }
 
-    public function testTheEffectIsIgnoredForAStock(): void
+    /** The code is what tells a cover of a short sale from a purchase. */
+    public function testAStockMayDeclareItsEffectAndNeedsNone(): void
     {
         $mapper = new RowFormMapper();
-        $result = $mapper->mapTrades([['effect' => 'close'] + $mapper->tradeToForm(self::stock())]);
+        $form = $mapper->tradeToForm(self::stock());
 
-        self::assertSame([], $result->errors);
-        self::assertNull($result->trades[0]->effect);
+        $covered = $mapper->mapTrades([['effect' => 'close'] + $form]);
+        self::assertSame([], $covered->errors);
+        self::assertSame(PositionEffect::Close, $covered->trades[0]->effect);
+        self::assertSame('close', $mapper->tradeToForm($covered->trades[0])['effect']);
+
+        $plain = $mapper->mapTrades([['effect' => ''] + $form]);
+        self::assertSame([], $plain->errors);
+        self::assertNull($plain->trades[0]->effect);
+
+        self::assertNotSame([], $mapper->mapTrades([['effect' => 'nonsense'] + $form])->errors);
     }
 
     /**

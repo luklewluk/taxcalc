@@ -156,10 +156,9 @@ final readonly class RowFormMapper
 
                 $date = DateParser::parseWithTime($this->str($row, 'date'), $this->str($row, 'time'));
                 $kind = InstrumentKind::fromForm($this->str($row, 'asset'));
-                $effect = null;
-                if (InstrumentKind::Option === $kind) {
-                    $effect = PositionEffect::fromForm($this->str($row, 'effect'))
-                        ?? throw new InvalidRecordException('Dla opcji wskaż, czy transakcja otwiera, czy zamyka pozycję.');
+                $effect = PositionEffect::fromForm($this->str($row, 'effect'));
+                if (InstrumentKind::Option === $kind && null === $effect) {
+                    throw new InvalidRecordException('Dla opcji wskaż, czy transakcja otwiera, czy zamyka pozycję.');
                 }
 
                 $total = Amount::fromDecimal(NumberParser::parse($this->str($row, 'total'), decimalComma: true), $currency);

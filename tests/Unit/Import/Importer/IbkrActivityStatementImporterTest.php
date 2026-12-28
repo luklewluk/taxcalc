@@ -584,6 +584,71 @@ final class IbkrActivityStatementImporterTest extends TestCase
         self::assertStringContainsString('cenie wykonania', $review);
     }
 
+    /** Shares of a call assigned without shares in the account: the broker sells short. */
+    public function testAShortSaleFromAnAssignmentAndItsCoverAreLeftOutAndReported(): void
+    {
+        $call = 'AAA 17APR26 100 C';
+        $result = $this->import(self::statement([
+            self::trade($call, '2026-03-02, 10:00:00', '-1', '2', '200', '-1', 'O', category: self::OPTIONS),
+            self::trade($call, '2026-04-17, 16:20:00', '1', '0', '0', '0', 'A;C', category: self::OPTIONS),
+            self::trade('AAA', '2026-04-17, 16:20:00', '-100', '100', '10000', '0', 'A;O'),
+            self::trade('AAA', '2026-04-20, 10:00:00', '100', '103', '-10300', '0', 'C'),
+            self::trade('AAA', '2026-05-04, 10:00:00', '100', '90', '-9000', '0', 'O'),
+            self::trade('AAA', '2026-06-01, 10:00:00', '-100', '95', '9500', '0', 'C'),
+        ], [
+            self::FII_AAA,
+            self::FII_OPTIONS_HEADER,
+            'Financial Instrument Information,Data,Equity and Index Options,AAA   260417C00100000,'.$call.',2002,AAA,CBOE,100,2026-04-17,2026-04,C,100,',
+        ]));
+
+        self::assertSame([], $result->errors());
+        $shares = array_values(array_filter($result->positions, static fn ($p): bool => 'AAA' === $p->symbol));
+        self::assertCount(1, $shares);
+        self::assertSame('9000.00', (string) $shares[0]->buyAmount->value());
+
+        $codes = array_values(array_filter(array_map(
+            static fn (ImportMessage $m): ?string => $m->code,
+            self::ofLevel($result->messages, MessageLevel::Review),
+        )));
+        self::assertSame(['fifo.stock_short_sale', 'fifo.stock_short_cover'], $codes);
+    }
+
+    public function testACoverThatAlsoOpensWithoutItsShortSaleStopsTheImport(): void
+    {
+        $result = $this->import(self::statement([
+            self::trade('AAA', '2025-03-03, 10:00:00', '20', '90', '-1800', '-1', 'C;O'),
+        ]));
+
+        self::assertStringContainsString('ile sztuk było odkupem', self::joined($result->errors()));
+    }
+
+    /** The broker closes the short of the same second with the buy; here the buy comes first. */
+    public function testASpreadCodedAsAShortSaleAndItsCoverStillSettlesAsOnePair(): void
+    {
+        $long = 'AAA 17APR26 105 P';
+        $short = 'AAA 17APR26 100 C';
+        $result = $this->import(self::statement([
+            self::trade($long, '2026-03-02, 10:00:00', '-1', '3', '300', '-0.65', 'O', category: self::OPTIONS),
+            self::trade($short, '2026-03-02, 10:00:01', '-1', '1.5', '150', '-0.65', 'O', category: self::OPTIONS),
+            self::trade($long, '2026-04-17, 16:20:00', '1', '0', '0', '0', 'A;C', category: self::OPTIONS),
+            self::trade($short, '2026-04-17, 16:20:00', '1', '0', '0', '0', 'A;C', category: self::OPTIONS),
+            self::trade('AAA', '2026-04-17, 16:20:00', '-100', '100', '10000', '0', 'A;O'),
+            self::trade('AAA', '2026-04-17, 16:20:00', '100', '105', '-10500', '0', 'C;Ex'),
+        ], [
+            self::FII_AAA,
+            self::FII_OPTIONS_HEADER,
+            'Financial Instrument Information,Data,Equity and Index Options,AAA   260417P00105000,'.$long.',2002,AAA,CBOE,100,2026-04-17,2026-04,P,105,',
+            'Financial Instrument Information,Data,Equity and Index Options,AAA   260417C00100000,'.$short.',2003,AAA,CBOE,100,2026-04-17,2026-04,C,100,',
+        ]));
+
+        self::assertSame([], $result->errors());
+        $shares = array_values(array_filter($result->positions, static fn ($p): bool => 'AAA' === $p->symbol));
+        self::assertCount(1, $shares);
+        self::assertSame('10500.00', (string) $shares[0]->buyAmount->value());
+        self::assertSame('10000.00', (string) $shares[0]->sellAmount->value());
+        self::assertStringNotContainsString('rótk', self::joined($result->messages));
+    }
+
     public function testACallSpreadExercisedAndAssignedAtOneInstantIsSettledNotRefused(): void
     {
         $long = 'AAA 17APR26 100 C';

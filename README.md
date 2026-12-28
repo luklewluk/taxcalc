@@ -138,7 +138,9 @@ Wzory, źródła, tabela stawek umownych i numery pól formularzy: [docs/metodyk
 - **Nie rozlicza zdarzeń korporacyjnych** (splity, połączenia, spin-offy, przydziały).
   Plik z taką operacją jest odrzucany z nazwą instrumentu — rozlicz go osobno.
 - **Nie rozlicza futures, obligacji, CFD, warrantów ani krótkiej sprzedaży akcji.** Takie
-  wiersze są pomijane i zgłaszane w „Wymaga uwagi”.
+  wiersze są pomijane i zgłaszane w „Wymaga uwagi”. Przy krótkiej sprzedaży pomijany jest
+  także odkup, ale tylko gdy oznaczył go broker (kody `O`/`C` w wyciągu IBKR). DEGIRO takich
+  kodów nie podaje — usuń wtedy obie transakcje i rozlicz je osobno.
 - **Sprzedaż bez zakupu** w wgranych plikach (zwykle brakuje wcześniejszego roku) jest
   pomijana w wyniku i wskazana w „Wymaga uwagi” — dograj starszy wyciąg.
 - **Nie rozlicza pozycji kupionej i sprzedanej w różnych walutach** — zgłasza ją jako błąd.

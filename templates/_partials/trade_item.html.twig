@@ -41,6 +41,7 @@
                     <span class="cell-note">zamknięta</span>
                 {% endif %}
                 {% if detail.unmatchedQuantity %}<span class="flag flag--warning">bez pokrycia: {{ detail.unmatchedQuantity }}</span>{% endif %}
+                {% if detail.shortQuantity %}<span class="flag flag--warning">{{ row.side == 'SELL' ? 'krótka sprzedaż' : 'odkup krótkiej sprzedaży' }}: {{ detail.shortQuantity }}</span>{% endif %}
             {% elseif blocking is empty %}
                 <span class="cell-note">—</span>
             {% endif %}

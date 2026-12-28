@@ -56,9 +56,9 @@
         </select>
     </div>
     <div class="trade-form__field">
-        <label for="{{ fid }}_effect">Opcja: otwiera czy zamyka</label>
+        <label for="{{ fid }}_effect">Otwiera czy zamyka</label>
         <select id="{{ fid }}_effect" name="{{ p }}[effect]">
-            <option value="" {{ row.effect == '' ? 'selected' : '' }}>— (akcje)</option>
+            <option value="" {{ row.effect == '' ? 'selected' : '' }}>— (brak kodu)</option>
             <option value="open" {{ row.effect == 'open' ? 'selected' : '' }}>Otwarcie</option>
             <option value="close" {{ row.effect == 'close' ? 'selected' : '' }}>Zamknięcie</option>
             <option value="close_open" {{ row.effect == 'close_open' ? 'selected' : '' }}>Zamknięcie i otwarcie</option>
@@ -95,6 +95,7 @@
 </div>
 <p class="note">
     Opcje: wybierz „Opcja” i wskaż, czy transakcja otwiera, czy zamyka pozycję. Wygaśnięcie i przydział
-    to zamknięcie z kwotą Total 0 i bez prowizji. Total to kwota, która faktycznie wpłynęła lub wypłynęła
+    to zamknięcie z kwotą Total 0 i bez prowizji. Akcje: to pole ma znaczenie tylko przy krótkiej sprzedaży —
+    sprzedaż, która otwiera pozycję, i kupno, które ją zamyka, nie są rozliczane. Total to kwota, która faktycznie wpłynęła lub wypłynęła
     z rachunku — prowizja kupna jest już w niej zawarta.
 </p>

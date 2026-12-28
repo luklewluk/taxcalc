@@ -15,7 +15,9 @@ final readonly class Diagnostic
      * the fix is an earlier statement, so the link opens the row's details
      * rather than its editor.
      */
-    private const array DETAIL_CODES = ['fifo.unmatched_sell', 'fifo.option_unmatched_close'];
+    private const array DETAIL_CODES = [
+        'fifo.unmatched_sell', 'fifo.option_unmatched_close', 'fifo.stock_short_sale', 'fifo.stock_short_cover',
+    ];
 
     public function __construct(
         public string $code,
